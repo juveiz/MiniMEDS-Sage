@@ -1,31 +1,4 @@
-"""Cross-check corank1_walk and scale against the C reference (ref/cross_test).
-
-Data is exchanged through plain text files in --dir (default: current dir):
-
-    in_walk.txt   T (n^3 ints, T[a][b][c]) and u (n ints)    Sage -> C
-    in_scale.txt  R (l^3 ints, R[a][b][c])                    Sage -> C
-    out_walk.txt  output of `cross_test walk`                 C -> Sage
-    out_scale.txt output of `cross_test scale`                C -> Sage
-
-By hand:
-    python scripts/cross_check.py gen --seed 1
-    ./cross_test walk  < in_walk.txt  > out_walk.txt
-    ./cross_test scale < in_scale.txt > out_scale.txt
-    python scripts/cross_check.py check
-
-Many cases at once:
-    python scripts/cross_check.py run --bin /path/to/ref/cross_test --cases 100
-
-What is compared:
-    walk_ok      must be equal (both reject when a kernel is not 1-dim).
-    LU, LV, LW   column by column after scaling each vector so its first
-                 non-zero entry is 1 (C and Sage pick different kernel
-                 representatives).
-    scale_ok     must be equal (zero pattern of R is scaling invariant).
-    CF           final canonical tensor, must be identical.
-    R, f, g, h   in walk mode not compared (they depend on the representatives);
-                 compared exactly in scale mode, where both get the same R.
-"""
+"""Cross-check the Sage implementation against the C reference (ref/cross_test)."""
 
 from __future__ import annotations
 
@@ -34,38 +7,60 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sage.all import matrix, set_random_seed, vector
+from sage.all import identity_matrix, matrix, randint, set_random_seed, vector
 
-from minimeds_sage import Tensor, TensorSpace, corank1_point, corank1_walk, scale
+from minimeds_sage import (
+    Isometry,
+    MiniMeds,
+    SigmaProtocol,
+    Tensor,
+    TensorSpace,
+    corank1_point,
+    corank1_walk,
+    scale,
+)
 
 # LEVEL -> (q, n, l); must match ref/config.h of the compiled cross_test
 LEVELS = {0: (101, 6, 5), 1: (4093, 25, 9), 3: (4093, 34, 11), 5: (4093, 44, 12)}
+# LEVEL -> number of rounds t (level 0 is a toy value, Sage-only)
+ROUNDS = {0: 8, 1: 128, 3: 192, 5: 256}
+MSG_LEN = 16
 
 
 def flat(T: Tensor) -> list[int]:
+    """Flatten T to n^3 ints in abc order (T[a][b][c]), as the C code stores it."""
     n = T.n
     return [int(T.entry(a, b, c)) for a in range(n) for b in range(n) for c in range(n)]
 
 
 def from_flat(space: TensorSpace, vals: list[int]) -> Tensor:
+    """Inverse of `flat`: build a Tensor from n^3 ints in abc order."""
     n, F = space.n, space.F
     slices = [matrix(F, n, n, vals[a * n * n : (a + 1) * n * n]) for a in range(n)]
     return Tensor(F, n, slices)
 
 
 def write_ints(path: Path, *chunks: list[int]) -> None:
+    """Write one line of space-separated ints per chunk."""
     path.write_text("\n".join(" ".join(map(str, c)) for c in chunks) + "\n")
 
 
 def read_ints(path: Path) -> list[int]:
+    """Read all ints of a file, ignoring line structure."""
     return [int(x) for x in path.read_text().split()]
 
 
+def read_lines(path: Path) -> list[list[int]]:
+    """Read a file as one list of ints per line."""
+    return [[int(x) for x in line.split()] for line in path.read_text().splitlines()]
+
+
 def parse_out(path: Path) -> dict[str, list[int]]:
+    """Parse C output lines `key v1 v2 ...` into {key: [ints]}; skip other lines (debug prints)."""
     out = {}
     for line in path.read_text().splitlines():
-        if line.strip():
-            key, *vals = line.split()
+        key, *vals = line.split() or [""]
+        if key and all(v.isdigit() for v in vals):
             out[key] = [int(v) for v in vals]
     return out
 
@@ -78,26 +73,68 @@ def normalize(v):
     return v
 
 
-def gen(args, dirpath: Path) -> None:
+def make_scheme(args) -> tuple[TensorSpace, MiniMeds]:
+    """Return (TensorSpace(q, n), MiniMeds) for args.level."""
     q, n, l = LEVELS[args.level]
-    set_random_seed(args.seed)
-
     space = TensorSpace(q, n)
-    T = space.random_tensor()
+    return space, MiniMeds(SigmaProtocol(space, l), ROUNDS[args.level])
+
+
+def gen_walk(args, dirpath: Path) -> None:
+    """Write in_walk.txt: T (n^3) | u (n), a random tensor and corank-1 point."""
+    q, n, _ = LEVELS[args.level]
+    set_random_seed(args.seed)
+    T = TensorSpace(q, n).random_tensor()
     u = corank1_point(T)
     write_ints(dirpath / "in_walk.txt", flat(T), [int(x) for x in u])
 
+
+def gen_scale(args, dirpath: Path) -> None:
+    """Write in_scale.txt: R (l^3), a random l x l x l tensor."""
+    q, _, l = LEVELS[args.level]
+    set_random_seed(args.seed)
     R = TensorSpace(q, l).random_tensor()
     write_ints(dirpath / "in_scale.txt", flat(R))
 
 
-def check(args, dirpath: Path) -> list[str]:
+def gen_sign(args, dirpath: Path) -> None:
+    """Write in_sign.txt: T0 (n^3) | T1 (n^3) | A1^-1 (n*n, row-major) | msg | u_0..u_{t-1} (t*n)."""
+    _, scheme = make_scheme(args)
+    set_random_seed(args.seed)
+    sk, pk = scheme.keygen()
+    # points for which Ecanon(T0, u) succeeds, so Sage never fails on them
+    points = [scheme.sigma.commit(pk)[1] for _ in range(scheme.t)]
+    msg = [randint(0, 255) for _ in range(MSG_LEN)]
+    write_ints(
+        dirpath / "in_sign.txt",
+        flat(pk[0]),
+        flat(pk[1]),
+        [int(x) for x in sk.A.inverse().list()],
+        msg,
+        [int(x) for u in points for x in u],
+    )
+
+
+def gen_verify(args, dirpath: Path) -> None:
+    """Write in_verify.txt: T0 | T1 | msg | h (t bits) | mu (t*n); valid for even seeds, one mu entry tampered for odd."""
+    space, scheme = make_scheme(args)
+    set_random_seed(args.seed)
+    sk, pk = scheme.keygen()
+    msg = [randint(0, 255) for _ in range(MSG_LEN)]
+    d, mus = scheme.sign(sk, pk, bytes(msg))
+    mu = [int(x) for m in mus for x in m]
+    if args.seed % 2 == 1:  # odd seeds: tamper with one response entry
+        mu[0] = (mu[0] + 1) % space.F.order()
+    write_ints(dirpath / "in_verify.txt", flat(pk[0]), flat(pk[1]), msg, d, mu)
+
+
+def check_walk(args, dirpath: Path) -> list[str]:
+    """Compare out_walk.txt with Sage: walk_ok, LU/LV/LW (normalised columns), scale_ok and CF."""
     q, n, l = LEVELS[args.level]
-    space, lspace = TensorSpace(q, n), TensorSpace(q, l)
+    space = TensorSpace(q, n)
     F = space.F
     errors: list[str] = []
 
-    # ---- walk mode: Corank1Walk -> transform -> Scale -> transform ----
     vals = read_ints(dirpath / "in_walk.txt")
     T, u = from_flat(space, vals[: n**3]), vals[n**3 :]
     out = parse_out(dirpath / "out_walk.txt")
@@ -128,9 +165,14 @@ def check(args, dirpath: Path) -> list[str]:
             errors.append(f"walk scale_ok: C {sc_ok} vs Sage {fgh is not None}")
         elif sc_ok and out["CF"] != flat(R.transform(*fgh)):
             errors.append("walk CF differs")
+    return errors
 
-    # ---- scale mode: same R on both sides ----
-    R = from_flat(lspace, read_ints(dirpath / "in_scale.txt"))
+
+def check_scale(args, dirpath: Path) -> list[str]:
+    """Compare out_scale.txt with Sage: scale_ok, f, g, h and CF (same R on both sides)."""
+    q, _, l = LEVELS[args.level]
+    errors: list[str] = []
+    R = from_flat(TensorSpace(q, l), read_ints(dirpath / "in_scale.txt"))
     out = parse_out(dirpath / "out_scale.txt")
     fgh = scale(R)
     sc_ok = out["scale_ok"][0] == 1
@@ -143,16 +185,93 @@ def check(args, dirpath: Path) -> list[str]:
                 errors.append(f"{name}: C {out[name]} vs Sage {list(D.diagonal())}")
         if out["CF"] != flat(R.transform(*fgh)):
             errors.append("scale CF differs")
+    return errors
 
+
+def split_vectors(F, vals: list[int], n: int) -> list:
+    """Split a flat list of ints into vectors of length n over F."""
+    return [vector(F, vals[i : i + n]) for i in range(0, len(vals), n)]
+
+
+def check_sign(args, dirpath: Path) -> list[str]:
+    """Compare out_sign.txt with Sage: h and mu must be equal, and Sage must accept C's signature.
+
+    sign_ok = 0 in C is skipped (fixed_piv rejects ~1/q of the valid matrices).
+    """
+    q, n, l = LEVELS[args.level]
+    space, scheme = make_scheme(args)
+    F, t = space.F, scheme.t
+    T0, T1, a_inv, msg, pts = read_lines(dirpath / "in_sign.txt")
+    pk = (from_flat(space, T0), from_flat(space, T1))
+    one = identity_matrix(F, n)
+    sk = Isometry(matrix(F, n, n, a_inv).inverse(), one, one)
+    out = parse_out(dirpath / "out_sign.txt")
+
+    if out.get("params") != [q, n, l, t]:
+        return [f"params mismatch: C {out.get('params')} vs script {[q, n, l, t]}"]
+    if out["sign_ok"][0] != 1:
+        return []
+
+    try:
+        d, mus = scheme.sign(sk, pk, bytes(msg), split_vectors(F, pts, n))
+    except ValueError as e:
+        return [f"Sage sign failed on the fixed points: {e}"]
+
+    errors: list[str] = []
+    if out["h"] != d:
+        errors.append("sign: challenge bits h differ")
+    if out["mu"] != [int(x) for m in mus for x in m]:
+        errors.append("sign: responses mu differ")
+    sig_c = (out["h"], split_vectors(F, out["mu"], n))
+    if not scheme.verify(pk, bytes(msg), sig_c):
+        errors.append("sign: Sage rejects the signature produced by C")
+    return errors
+
+
+def check_verify(args, dirpath: Path) -> list[str]:
+    """Compare out_verify.txt with Sage: verify_ok must equal Sage's verdict."""
+    q, n, l = LEVELS[args.level]
+    space, scheme = make_scheme(args)
+    F, t = space.F, scheme.t
+    T0, T1, msg, d, mu = read_lines(dirpath / "in_verify.txt")
+    pk = (from_flat(space, T0), from_flat(space, T1))
+    out = parse_out(dirpath / "out_verify.txt")
+
+    if out.get("params") != [q, n, l, t]:
+        return [f"params mismatch: C {out.get('params')} vs script {[q, n, l, t]}"]
+    s_ok = scheme.verify(pk, bytes(msg), (d, split_vectors(F, mu, n)))
+    c_ok = out["verify_ok"][0] == 1
+    if c_ok != s_ok:
+        return [f"verify_ok: C {c_ok} vs Sage {s_ok}"]
+    return []
+
+
+def gen(args, dirpath: Path) -> None:
+    """Write the Sage -> C input files of all modes."""
+    for gen_mode in (gen_walk, gen_scale, gen_sign, gen_verify):
+        gen_mode(args, dirpath)
+
+
+def check(args, dirpath: Path) -> list[str]:
+    """Compare every out_<mode>.txt with Sage; return the mismatches."""
+    errors: list[str] = []
+    for check_mode in (check_walk, check_scale, check_sign, check_verify):
+        errors += check_mode(args, dirpath)
     return errors
 
 
 def run(args, dirpath: Path) -> list[str]:
+    """For each seed: gen, run `cross_test <mode>` for all modes, check; return all mismatches."""
     failures: list[str] = []
     for case in range(args.cases):
         args.seed = args.first_seed + case
         gen(args, dirpath)
-        for mode, extra in (("walk", [args.kernel]), ("scale", [])):
+        for mode, extra in (
+            ("walk", [args.kernel]),
+            ("scale", []),
+            ("sign", []),
+            ("verify", []),
+        ):
             with (
                 open(dirpath / f"in_{mode}.txt") as fin,
                 open(dirpath / f"out_{mode}.txt", "w") as fout,
@@ -171,10 +290,10 @@ def main() -> None:
     p.add_argument("--kernel", default="fast", choices=("fast", "fixed_piv"))
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    g = sub.add_parser("gen", help="write in_walk.txt and in_scale.txt")
+    g = sub.add_parser("gen", help="write in_<mode>.txt for all modes")
     g.add_argument("--seed", type=int, default=0)
 
-    sub.add_parser("check", help="compare out_*.txt with Sage")
+    sub.add_parser("check", help="compare out_<mode>.txt with Sage")
 
     r = sub.add_parser("run", help="gen + run C + check, many seeds")
     r.add_argument("--bin", required=True, help="path to ref/cross_test")
@@ -186,7 +305,7 @@ def main() -> None:
 
     if args.cmd == "gen":
         gen(args, args.dir)
-        print(f"wrote {args.dir / 'in_walk.txt'} and {args.dir / 'in_scale.txt'}")
+        print(f"wrote in_<mode>.txt for all modes in {args.dir}")
         return
 
     errors = check(args, args.dir) if args.cmd == "check" else run(args, args.dir)
