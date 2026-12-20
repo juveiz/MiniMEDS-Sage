@@ -91,41 +91,59 @@ def naive_point(stream: ShakeStream, T: Tensor, bits: int):
             return u
 
 
-def keygen_c(stream: ShakeStream, q: int, n: int, bits: int):
-    """key_gen.c keygen(): return (T0, T1, A1^-1)."""
+def keygen_c(stream: ShakeStream, q: int, n: int, bits: int, log=print):
+    """key_gen.c keygen(): return (T0, T1, A1^-1); log() narrates each step."""
     F = GF(q)
     # slice 0 = identity, slices 1..n-1 drawn row-major
     slices = [identity_matrix(F, n)] + [
         rnd_matrix(stream, F, n, bits) for _ in range(n - 1)
     ]
     T0 = Tensor(F, n, slices)
+    log(f"  T0 drawn; stream position {stream.pos} bytes")
     A1 = rnd_inv_matrix(stream, F, n, bits)
     B1 = rnd_inv_matrix(stream, F, n, bits)
     C1 = rnd_inv_matrix(stream, F, n, bits)
+    log(f"  A1,B1,C1 drawn; stream position {stream.pos} bytes")
     return T0, T0.transform(A1, B1, C1), A1.inverse()
 
 
 def sign_c(
-    stream: ShakeStream, T0: Tensor, A1_inv, l: int, t: int, msg: bytes, bits: int
+    stream: ShakeStream,
+    T0: Tensor,
+    A1_inv,
+    l: int,
+    t: int,
+    msg: bytes,
+    bits: int,
+    log=print,
 ):
-    """sign.c sign_sk() with the naive sampler: return (h bits, mu list)."""
+    """sign.c sign_sk() with the naive sampler: return (h bits, mu list); log() narrates each step."""
     F, n = T0.F, T0.n
     A = rnd_inv_matrix(stream, F, n, bits)
     B = rnd_inv_matrix(stream, F, n, bits)
     C = rnd_inv_matrix(stream, F, n, bits)
     T0p = T0.transform(A, B, C)
     A_inv = A.inverse()
+    log(f"  blinding A,B,C drawn; stream position {stream.pos} bytes")
 
     cmts, xs = [], []
-    for _ in range(t):
+    for i in range(t):
+        tries = 0
         while True:  # C retries the whole round (fresh point) on any failure
+            tries += 1
             x = naive_point(stream, T0, bits)
             res = ecanon(T0p, A_inv * x, l, kernel=fixed_piv_kernel)
             if res is not None:
                 break
+            log(f"  round {i}: try {tries} rejected (walk/Scale failed), resampling")
         cmts.append(res[1])
         xs.append(x)
+        log(
+            f"  round {i}: ok after {tries} try(ies), x = {list(map(int, x))},"
+            f" stream position {stream.pos}"
+        )
 
     h = hash_challenges(cmts, msg, t)
+    log(f"  challenge bits h = {''.join(map(str, h))}")
     mus = [x if bit == 0 else A1_inv * x for x, bit in zip(xs, h)]
     return h, mus

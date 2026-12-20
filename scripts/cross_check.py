@@ -261,24 +261,49 @@ def check_e2e(args, dirpath: Path) -> list[str]:
     if out.get("params") != [q, n, l, t]:
         return [f"params mismatch: C {out.get('params')} vs script {[q, n, l, t]}"]
 
+    print(f"[e2e] level {args.level}: q={q} n={n} l={l} t={t} seed={args.seed}")
+    print("[e2e] Sage replays keygen with the same SHAKE256 stream as C:")
     stream = ShakeStream(bytes((i + args.seed) % 256 for i in range(SEED_LEN)))
     T0, T1, a_inv = keygen_c(stream, q, n, bits)
+
+    errors: list[str] = []
     for name, got, want in (
         ("T0", out["T0"], flat(T0)),
         ("T1", out["T1"], flat(T1)),
         ("A1inv", out["A1inv"], [int(x) for x in a_inv.list()]),
     ):
-        if got != want:
-            return [f"e2e keygen: {name} differs"]
+        same = got == want
+        diff = sum(g != w for g, w in zip(got, want))
+        print(
+            f"[e2e] keygen {name}: {'match' if same else f'DIFFERS ({diff}/{len(want)} entries)'}"
+        )
+        if not same:
+            errors.append(f"e2e keygen: {name} differs")
+    if errors:
+        print("[e2e] keygen mismatch: skipping sign (the streams are out of step)")
+        return errors
+
+    print(f"[e2e] C sign_ok = {out['sign_ok'][0]}")
     if out["sign_ok"][0] != 1:
         return ["e2e sign: C sign_ok = 0 (retry budget exhausted)"]
 
+    print("[e2e] Sage replays sign:")
     h, mus = sign_c(stream, T0, a_inv, l, t, bytes(range(MSG_LEN)), bits)
-    if out["h"] != h:
-        return ["e2e sign: challenge bits h differ"]
-    if out["mu"] != [int(x) for m in mus for x in m]:
-        return ["e2e sign: responses mu differ"]
-    return []
+    print(f"[e2e] C    h = {''.join(map(str, out['h']))}")
+    print(f"[e2e] Sage h = {''.join(map(str, h))}")
+    mu = [int(x) for m in mus for x in m]
+    for name, same in (("h", out["h"] == h), ("mu", out["mu"] == mu)):
+        print(f"[e2e] sign {name}: {'match' if same else 'DIFFERS'}")
+        if not same:
+            errors.append(f"e2e sign: {name} differs")
+    if out["mu"] != mu:
+        bad = [
+            i
+            for i in range(t)
+            if out["mu"][i * n : (i + 1) * n] != mu[i * n : (i + 1) * n]
+        ]
+        print(f"[e2e] mu differs in rounds {bad}")
+    return errors
 
 
 def gen(args, dirpath: Path) -> None:
