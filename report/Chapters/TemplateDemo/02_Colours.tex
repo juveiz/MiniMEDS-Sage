@@ -1,0 +1,32 @@
+\chapter{Colours} \label{sec:colours}
+The design guide defines primary colours (white and black), secondary colours (beige, brown, pink, red and orange) and tertiary colours (yellow and light and dark green). Below are codes for the various colour modes. RGB is used for web and digital documents. CMYK is used for print. HTML is used for HTML-coding.
+
+\begin{testcolors}[RGB,cmyk,HTML]
+% Define colours from https://designguide.sdu.dk/
+\testcolor{sduwhite}
+\testcolor{sdublack}
+% sekundaere
+\testcolor{sdubeige}
+\testcolor{sdubrun}
+\testcolor{sdulyseroed}
+\testcolor{sduroed}
+\testcolor{sduorange}
+% tertiaere
+\testcolor{sdugul}
+\testcolor{sdumoerkgroen}
+\testcolor{sdulysgroen}
+\end{testcolors}
+
+The default colour mode for this template is RGB. The current colour model is \targetcolourmodel. If you wish to change the colour model to cmyk go to Setup/Settings.tex and change \texttt{targetcolourmodel} to cmyk. In Setup/Settings.tex it is also possible to change the background colour of the front and back page. The colours are primarily used for diagrams (the plotcyclelist SDU) and the front and back page.
+
+Lighter colours can be achieved as written in the \LaTeX{} code below. For example to get a tint of 50\% you would write colourname!50.  \newline
+{\raggedright
+\textcolor{sdubrun}{Normal sdubrun} \qquad
+\textcolor{sdubrun!80}{80\% sdubrun} \qquad 
+\textcolor{sdubrun!70}{70\% sdubrun} \qquad
+\textcolor{sdubrun!60}{60\% sdubrun} \qquad
+\textcolor{sdubrun!50}{50\% sdubrun} 
+}
+\newline
+For more information about colours in \LaTeX{} read the \texttt{xcolor} manual.
+

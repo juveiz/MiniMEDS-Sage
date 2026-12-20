@@ -1,0 +1,29 @@
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+*.xdv
+main.pdf
+
+# Editor (AUCTeX)
+.auctex-auto/
+**/.auctex-auto/
+*~
+\#*\#
+
+# OS junk
+.DS_Store
+**/__MACOSX/
+
+# Unused logo archive (Frontpage.tex needs Logos/sdu_logo/SDU_BLACK_Rgb.ai)
+Pictures/Logos/sdu_logo.zip
