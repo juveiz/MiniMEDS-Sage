@@ -1,0 +1,120 @@
+\chapter{Implementation}\label{ch:implementation}
+The main goal of this project is to create a SageMath implementation of the miniMEDS algorithm. It is meant to be a more verbose code implementation that is easier to follow along with the original paper for educational purposes, as it cannot match the speed obtained in the C implementation.
+For this purpose, we created a different structure than in the C implementation, which is:
+\begin{itemize}
+  \item A \texttt{Tensor} class (included in the \texttt{tensor.py} file): this class includes all the operations needed for the tensors.
+  \item An \texttt{Isometry} and \texttt{IsometryGroup} class (included in the \texttt{isometry.py} file): these classes include all the operations needed for the isometries.
+  \item A \texttt{TensorSpace} class (included in the \texttt{params.py} file): this class contains all the necessary parameters for the miniMEDS algorithm.
+  \item Helper functions (included in the \texttt{canonical.py} file): functions such as the corank walk and \texttt{ecanon} that are used in the final algorithm.
+  \item A \texttt{SigmaProtocol} class (included in the \texttt{sigma.py} file): this class contains the $\Sigma$-protocol for miniMEDS.
+  \item A \texttt{MiniMeds} class (included in the \texttt{signature.py} file): this class assembles the miniMEDS signature scheme using all the rest of the implementation.
+\end{itemize}
+
+
+\section{SageMath Implementation}
+
+In the next subsections we are going to explain each element with more detail. Instructions to run the tests are given in Section~\ref{sec:testing}.
+
+\subsection{Tensor}
+
+The \texttt{Tensor} class includes all the necessary functions to represent and manipulate tensors during the rest of the implementation. We represent a tensor $T\in\mathbb{F}_q^{n\times n\times n}$ as a list of $n$ slices $T(e_a,-,-)$, each an $n\times n$ matrix, using the \texttt{Matrix} class from Sage. We explored other representations using tensors from Sage but this is the simplest one and the one that also matches the C implementation.
+
+The functions that we need to manipulate tensors with this representation are:
+\begin{itemize}
+  \item Getters for slices and entries
+  \item Contract an axis through a vector
+  \item Apply the tensor isomorphism given the necessary matrices
+\end{itemize}
+
+\subsection{Isometry}
+
+The \texttt{Isometry} and \texttt{IsometryGroup} classes wrap how the isometry needed for miniMEDS works. \texttt{IsometryGroup} is used to create random \texttt{Isometry} elements $(A,B,C)$ from three random invertible matrices, and \texttt{Isometry} is used to obtain a tensor $T_1$ from a tensor $T_0$ given the matrices of an isometry.
+
+\subsection{Parameters}
+
+We have created the class \texttt{TensorSpace} to store the parameters. These parameters are:
+\begin{itemize}
+  \item $q$: size of the finite field $\mathbb{F}_q$. This parameter must be a prime number.
+  \item $n$: size of the tensors $T\in\mathbb{F}_q^{n\times n\times n}$. We use the same size throughout the whole process.
+\end{itemize}
+
+In this class we also create the isometry group from the finite field and the size of the tensor, which we use to create the isometry and its matrices. Finally, this class includes the method to create the random tensors that are needed throughout the process.
+
+\subsection{Helper Functions}
+
+These functions are used to construct a canonical form extractor from Narayanan's invariant that we use in the miniMEDS $\Sigma$-protocol. There are four functions in this file.
+
+\subsubsection{Corank-1 Point}
+
+This function uses rejection sampling to create a random point of corank~1. Given a tensor $T$, a point $u$ is a corank-1 point if the matrix $T(u,-,-)$ has rank $n-1$. This point is the isometry hint in miniMEDS.
+
+The algorithm that we use in the SageMath code is not the most efficient and it is not the one implemented in the C code, which is the BSGS-FLV sampler. This decision was made because it is a much simpler algorithm to present for educational purposes.
+
+\subsubsection{Corank Walk}
+
+This function builds an isometry out of one corank-1 point $u$. It repeats a kernel walk in which each vector is the unique kernel vector of the previous contraction.
+
+\subsubsection{Scale}
+
+This algorithm takes a tensor $T$ and finds diagonal matrices $F$, $G$, $H$ such that $T\cdot(F,G,H)$ has fixed, known values at specific positions, which makes the canonical form unique. These entries are fixed in the paper. These matrices are used inside the \texttt{ecanon} function.
+
+\subsubsection{Ecanon}
+
+The \texttt{ecanon} algorithm takes a tensor $T$ and a corank-1 point $u$ and returns a tensor $T_c$ that is a fixed representative of the isometry class of $T$, computed only from $(T,u)$, together with the isometry that maps $T$ to $T_c$. This is core to our problem, as miniMEDS is a $\Sigma$-protocol on an isometry problem.
+
+This algorithm uses both the corank walk and \texttt{scale}, and it is used in both signing and verification to produce the commitment.
+
+\subsection{Sigma Protocol}
+
+The \texttt{SigmaProtocol} class contains the five algorithms needed for the final signature scheme. This class follows Algorithm~8 in the paper, except the verify algorithm. We have split it in two parts: \texttt{recompute\_commitment} and \texttt{verify}. This was done because signature verification only needs the recomputation part, so it is more useful to keep them separate.
+
+\subsection{MiniMeds}
+
+The \texttt{MiniMeds} class contains the algorithms for the miniMEDS signature scheme. Apart from Algorithms~10, 11 and~12, the file includes two more helper functions: one to create the hashes and one to encode the tensors for these hashes.
+
+This is an example of how we can use the miniMEDS SageMath implementation:
+
+\begin{lstlisting}[language=Python, caption={Using the miniMEDS signature scheme.}, label={lst:minimeds-usage}]
+    from minimeds_sage import TensorSpace
+    from minimeds_sage.sigma import SigmaProtocol
+    from minimeds_sage.signature import MiniMeds
+
+    # 1. Parameters: q, n, walk length l, number of rounds t
+    space = TensorSpace(q=101, n=6)
+    sigma = SigmaProtocol(space, l=5)
+    scheme = MiniMeds(sigma, t=8)
+
+    # 2. Key generation (Alg. 10)
+    sk, pk = scheme.keygen()          # sk = (A1, B1, C1), pk = (T0, T1)
+
+    # 3. Signing (Alg. 11)
+    msg = b"hello"
+    sig = scheme.sign(sk, pk, msg)    # sig = (d, [mu_0, ..., mu_{t-1}])
+
+    # 4. Verification (Alg. 12)
+    print(scheme.verify(pk, msg, sig))       # True
+    print(scheme.verify(pk, b"other", sig))  # False
+\end{lstlisting}
+
+\section{The C Implementation and Its Differences}
+
+The original C implementation, along with the paper, was used as a reference for our implementation. However, we made some changes to the original C code for the cross-check testing. These changes are new parameters and a new corank-1 point function.
+
+\subsection{The New Parameters}
+
+The parameter sets included in the paper are unusable in the SageMath implementation, as they make it too slow to run for our educational purpose. We created a new level~0 parameter set in the config file:
+
+\begin{itemize}
+  \item Field size $q=101$
+  \item Tensor size $n=6$
+  \item Shortened walk $\ell=5$
+  \item Number of rounds $t=8$
+\end{itemize}
+
+We use these parameters in the cross-check explained in the next chapter.
+
+\subsection{Corank-1 Point Algorithm}
+
+As stated before, we use a rejection sampling algorithm to obtain a random corank-1 point $u$ given a tensor. As stated in the paper, this is too expensive for real applications, but it is easier to present than the BSGS-FLV sampler, so we decided to implement rejection sampling. For our toy parameters the probability of success is approximately $1/q = 1/101$. The number of trials is then geometrically distributed with mean approximately $q$, so we need about $101$ trials on average to get a point. This is one of the reasons why using the real parameters is not an option in SageMath.
+
+This sampler is not in the C code, so we added it in the \texttt{corankone.c} file and modified the signing algorithm to accept both the rejection sampler and the BSGS-FLV sampler.

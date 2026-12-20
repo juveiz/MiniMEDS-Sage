@@ -1,0 +1,45 @@
+\chapter{Evaluation}\label{ch:evaluation}
+
+\section{How to Test}\label{sec:testing}
+
+The implementation is managed with \texttt{pixi}; all commands are run from the \texttt{miniMeds-Sage} folder.
+
+\subsection{Unit tests}
+
+\begin{verbatim}
+pixi install        # create the Sage environment (first time only)
+pixi run test       # pytest tests
+pixi run check      # format check + lint + tests
+\end{verbatim}
+
+The tests in \texttt{tests/} use the insecure toy parameters $q=101$, $n=6$, $\ell=5$ and cover:
+\begin{itemize}
+  \item \texttt{test\_tensor.py}, \texttt{test\_isometry.py}: tensor operations and the group action.
+  \item \texttt{test\_canonical.py}: corank-1 sampling, the walk and \texttt{scale}.
+  \item \texttt{test\_sigma.py}: completeness of the $\Sigma$-protocol and rejection of a wrong challenge.
+  \item \texttt{test\_signature.py}: sign/verify round trip, and rejection of a wrong message or a tampered challenge or response.
+\end{itemize}
+
+\subsection{Cross-check against the C reference}
+
+\texttt{scripts/cross\_check.py} compares the Sage implementation with the C reference through the helper binary \texttt{cross\_test}. First build the binary (in the commented C reference folder, \texttt{MiniMEDS-comentado/ref}):
+\begin{verbatim}
+make BIN=cross_test LEVEL=1            # add NAIVE=1 for the e2e mode
+\end{verbatim}
+Then run, from \texttt{miniMeds-Sage}:
+\begin{verbatim}
+pixi run python scripts/cross_check.py --level 1 run \
+    --bin ../MiniMEDS-comentado/ref/cross_test --cases 100
+\end{verbatim}
+For each seed the script generates the inputs, runs every mode of \texttt{cross\_test}, and compares the results. The modes are the corank-1 walk, \texttt{scale}, signing and verification, plus the seeded end-to-end mode with \texttt{--e2e}. The \texttt{gen} and \texttt{check} subcommands perform the two halves separately. C and Sage choose different kernel representatives, so vectors are compared after normalising their first non-zero entry to~1.
+
+\section{Results}
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Summary}
+
+\subsection{Findings}
+
+\subsection{Future Work}
+
