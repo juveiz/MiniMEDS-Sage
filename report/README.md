@@ -1,27 +1,45 @@
+# miniMEDS in SageMath: Project Report
 
-# SDU IMADA Thesis Template
+LaTeX source of the report for the DM8113 specialization project
+*miniMEDS in Python: A High-Level Reference Implementation of a Post-Quantum
+GMW Signature Scheme from Isometry Hints* (Juan Velasco Izquierdo, IMADA, SDU;
+supervisor: Ruben Niederhagen). The implementation described in the report
+is in the parent folder (`miniMeds-Sage`).
 
-This is a possible template for a Master Thesis at IMADA, SDU. The template has
-been adapted from a [DTU template](https://latex.dtu.dk/) for use at SDU. 
+## Structure
 
-# How do I change the information in the template?
+| Path | Content |
+|------|---------|
+| `main.tex` | Main file; includes front matter, chapters and appendix |
+| `Setup/Statics.tex` | Title, subtitle, author, student number, date, department |
+| `Setup/Preamble.tex`, `Setup/Settings.tex` | Packages, fonts, colours, page styles |
+| `Frontmatter/` | Front page, copyright, abstract |
+| `Chapters/` | `01_Introduction`, `02_ProblemDescription`, `03_Literature`, `04_Implementation`, `05_Evaluation` (includes *How to Test* and *Discussion*) |
+| `Backmatter/` | Appendices and back page |
+| `bibliography.bib` | References (biblatex/biber) |
+| `Pictures/` | SDU logos and cover photo |
 
-Setup/Statics.tex
+`Chapters/TemplateDemo/` contains the demo chapters of the original template
+and is not part of the report.
 
-# Compilation
+## Compilation
 
-The template uses `xelatex` to build mostly because of the advantage that
-xelatex brings in handling fonts.
+The report is built with `xelatex` (and `biber` for the bibliography). The
+recommended way is `latexmk`, which runs everything as many times as needed:
+
 ```
-xelatex main.tex
+make          # latexmk -xelatex main.tex
+make clean    # remove auxiliary files
+make distclean
 ```
 
-The best way to compile is using `latexmk` (latex make), which ensures the whole
-document is build at once without having to relaunch compilations:
-```
-latexmk -xelatex main.tex
-```
+`.latexmkrc` sets the output name, so the result is
+`miniMeds_python-Juan_Velasco.pdf`. Build files and the PDF are ignored by git
+(`.gitignore`).
 
-If you wish to use the pdflatex compiler, sans-serif Helvetica can be used as a
-replacement for Arial. In this way you will be able to use the microtype
-package. You should make the changes proposed in `Set/Settings.tex`.
+## Template acknowledgement
+
+This report uses the SDU IMADA thesis template. The template was adapted for
+SDU in 2024 by Marco Chiarandini from a [DTU template](https://latex.dtu.dk/),
+whose maintainer was no longer reachable. It is distributed under the licence
+in `LICENSE`.
