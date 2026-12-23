@@ -1,1 +1,27 @@
 \chapter{Problem Description}\label{ch:problem}
+
+Post-Quantum Cryptography (PQC) includes all the primitives that are believed to be resistant against attackers with enough quantum computing power. These schemes have been around for a long time but in the recent years they gained importance as the arrival of the quantum era has been shortened to less than 10 years. The PQC Standardization process in 2017 has created certain mathematical tools as standard building blocks and some algorithms have been selected for standardization. While having a range of candidates ready for standardization, research is still active in designing new PQC primitives. In particular, NIST is looking for a greater diversity among the hardness assumptions behind signature schemes and looks for non-lattice-based protocols.
+
+Cryptographic group actions are a popular and powerful instrument for constructing secure and efficient cryptographic protocols, for example the action of finite groups on the integers modulo prime or the set of points on an elliptic curve. The original signature scheme MEDS formalized a new cryptographic group action based on the notion of the Matrix Code Equivalence. However, the size of the public keys and the signatures can be huge compared to the input size.
+
+With this purpose the miniMEDS signature scheme was born. Instead of returning a full isometry, it returns a hint of the isometry, which is a single vector, obtaining quite a big reduction. This new signature is currently implemented in C which is fast and constant-time but it is hard to read, check and extend.
+
+Here is where our project comes in. The main goal of this project is to create a readable implementation using SageMath, adapting any of the parameters to achieve a fast enough execution time and cross check our implementation with the C implementation to check the correctness of the new implementation. What we want to accomplish with our solution is:
+
+\begin{enumerate}
+  \item Create a more readable code: as we stated before, the current C code is too difficult to read and understand because of the used language. We want to have also an implementation that follows better the algorithms presented in the miniMEDS paper and that uses the same nomenclature used in the pseudocode.
+  \item Have an educational use of the scheme: following the first point, a more readable code can be used for educational and presentation purposes.
+  \item Have an easier prototyping implementation: C code can be painful to work with if we want to make a new prototype or experiment with the current solution.
+\end{enumerate}
+
+These objectives present several questions that we will try to answer during this project as part of its objectives:
+
+\begin{itemize}
+  \item Is it possible to implement miniMEDS faithfully in a way that is mathematically transparent, verifiably correct on suitable parameter sets and practicably usable for prototyping and educational purposes?
+  \item What is the appropriate abstraction level for representing tensors, isometries and canonical forms in SageMath?
+  \item How can the key algorithms of miniMEDS be expressed idiomatically in SageMath while remaining recognizable from the paper?
+  \item What insecure, small-scale toy parameter sets are appropriate for testing and validating the implementation?
+  \item To what extent can the implementation be cross-checked against the C reference implementation?
+\end{itemize}
+
+It is important to also point out that we leave out of scope some points that can be explored further such as a performance benchmarking or aggressive optimizations, as any SageMath implementation is going to be much slower than C and it is not informative for the goals of this project, constant-time or side-channel-resistant implementation or deep mathematical work on the underlying theory. We will explain the basic mathematic and algorithms behind miniMEDS that are needed to understand the new implementation.
