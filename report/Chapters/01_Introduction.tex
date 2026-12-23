@@ -1,1 +1,16 @@
 \chapter{Introduction}\label{ch:introduction}
+
+Post-quantum cryptography is transitioning from research to standardization: NIST released its first post-quantum standards in 2024, and additional signature rounds are ongoing. Among the candidates, GMW-based signature schemes built on hard isomorphism problems such as MEDS, LESS or ALTEQ, form a promising family, though they suffer from relatively large signature sizes.
+
+The recently proposed miniMEDS scheme (Blom, Lamorgese, Niederhagen, Ran, and Samardjiska) addresses this by introducing the concept of \emph{isometry hints}: instead of transmitting a full isometry as the response in the $\Sigma$-protocol, only a small hint (a single corank-1 point) is sent, from which the verifier reconstructs the full isometry via Narayanan et al.'s distinguishing invariant. This yields a 22--24\% reduction in signature size compared to the latest updated parameters of MEDS.
+
+The reference implementation is written in constant-time C, which is optimized for performance and side-channel resistance. However, C code, with manual memory management, low-level field arithmetic, and constant-time contraints, is difficult to read, understand and extended, which can be a barrier to:
+\begin{itemize}
+  \item educational use of the scheme
+  \item rapid prototyping of variants
+  \item independent verification of the scheme's correctness
+\end{itemize}
+
+A high-level SageMatch implementation would serve as a readable reference focused on clarity, correctness and pedagogical value, complementing the optimized C version. SageMath is a superset of Python that comes with built-in support for finite fields, matrix algebra and polynomial arithmetic, primitives that miniMEDS relies on. Using SageMath avoids re-implementing mathematical infrastructure from scratch and lets the implementation stay close to the mathematical description in the paper.
+
+The main research question for this project is if miniMEDS can be fully implemented in SageMath in a way that is mathematically transparent, can be verified using a suitable parameter set, which parameter set is suitable for this implementation and how we can cross check this implementation with the C implementation to ensure our new implementation is correct.
