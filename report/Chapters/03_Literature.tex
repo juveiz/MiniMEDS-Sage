@@ -1,1 +1,272 @@
 \chapter{Literature}\label{ch:literature}
+
+In this chapter we are going to introduce some topics about post-quantum signatures, how miniMEDS works and the pseudocode for the different algorithms we implemented. These topics cover the basic information needed to understand both the current status of PQS and our implementation and the evaluation of our code.
+
+\section{PQS, the NIST context and MEDS}
+
+In August 2024, NIST published two PQS standards: ML-DSA~\cite{fips204}, based on module lattices, and SLH-DSA~\cite{fips205}, based on hash functions. However, two years earlier, in 2022, NIST called for additional signatures~\cite{nist-call} to explore other mathematical problems, since the current fastest solution (ML-DSA) and other previous submissions rely on lattices. In this 2022 additional call, MEDS~\cite{meds} was submitted, along with the equivalence-based schemes LESS~\cite{less} and ALTEQ~\cite{alteq}. MEDS is a PQS that is based on the Matrix Code Equivalence (MCE) problem. Given matrices \(C,D \in M\) that are known to be equivalent, find \(A,B \in M\) such that \(D=A\cdot C \cdot B\). There is no known efficient way to obtain the matrices \(A\) and \(B\) given \(C\) and \(D\).
+
+MEDS is built on a zero-knowledge identification protocol called a $\Sigma$-protocol, following the group-action framework of~\cite{group-action-guide}. The secret key is an isometry $\phi=(A,B)$ and the public key is a pair of equivalent matrix codes $(G_0,G_1)$ with $G_1=\phi\star G_0$. Recovering $\phi$ from $(G_0,G_1)$ is the Matrix Code Equivalence problem, which is believed to be hard. One round of the protocol is:
+
+\begin{enumerate}
+  \item \textbf{Commit:} the prover samples a random isometry $\tilde\phi$, computes $\tilde G=\tilde\phi\star G_0$ and sends $\mathrm{hash}(\tilde G)$.
+  \item \textbf{Challenge:} the verifier sends a random bit $c\in\{0,1\}$.
+  \item \textbf{Response:} the prover sends $\tilde\phi$ if $c=0$, or $\tilde\phi\circ\phi^{-1}$ if $c=1$.
+  \item \textbf{Verify:} the verifier applies the response to $G_c$ and checks that the hash of the result equals the commitment.
+\end{enumerate}
+
+Both responses are uniformly random isometries, so they reveal nothing about $\phi$ (zero knowledge). A cheating prover can answer at most one of the two challenges, so it is caught with probability $1/2$ per round (soundness). Repeating the protocol for $t$ rounds and deriving the challenges from a hash of the commitments and the message (Fiat--Shamir~\cite{fiat-shamir}) gives a signature; the zero-knowledge idea goes back to Goldreich, Micali and Wigderson~\cite{gmw}.
+
+\section{miniMEDS}
+
+MEDS was not selected for the second round in October 2024~\cite{nist-ir-8528}, but the work did not stop there. Earlier this year a new, shorter version of MEDS was published called miniMEDS~\cite{minimeds}. This new PQS shrinks MEDS signatures by about 22--24\% by replacing the full isometry in each response (as in the earlier size reduction of MEDS~\cite{meds-reduced}) with a smaller ``isometry hint'' from which the verifier, using the invariants of Narayanan, Qiao and Tang~\cite{narayanan}, rebuilds the canonical form and checks the commitment.
+
+There are two main differences between MEDS and miniMEDS: the isometry we use and the isometry hints.
+
+\subsection{3-tensor isometry}
+
+miniMEDS changes the isometry problem from MCE to a 3-tensor isometry. From the miniMEDS paper, given a tensor $\mathcal{T}_0 \in F_q^{n×n×n}$ and a triplet of matrices $(\mathbf{A},\mathbf{B},\mathbf{C}) \in \mathrm{GL}_n(q)^3$, we can construct a new tensor $\mathcal{T}_1 \in F_q^{n×n×n}$ as follows:
+\begin{equation}
+  \mathcal{T}_1(\mathbf{x},\mathbf{y},\mathbf{z})
+  = \mathcal{T}_0(\mathbf{A}\mathbf{x},\mathbf{B}\mathbf{y},\mathbf{C}\mathbf{z}).
+\end{equation}
+
+The 3-Tensor-Isomorphism (3-TI) problem consists of finding the isometry \((A,B,C)\) that relates $\mathcal{T}_0$ and $\mathcal{T}_1$.
+
+\subsection{Isometry Hints}
+
+An isometry hint is a small piece of information that, in this case, lets the verifier recompute the isometry, so the prover does not have to send the full isometry itself. This makes the information sent between the prover and the verifier much smaller, which also makes the signatures smaller, as stated before.
+
+In our 3-TI the isometry hint is a single corank-1 point. A corank-1 point of a tensor $\mathcal{T} \in F_q^{n×n×n}$ is a nonzero vector $u \in F_q^{n}$ whose contraction $\mathcal{T}(\mathbf{u},-,-)_{jk} = \sum_{i=1}^{n} u_i\, t_{ijk}$ is an $n\times n$ matrix of rank $n-1$. This is useful because this condition is preserved by isometries.
+
+\subsection{Algorithms to implement}
+
+Now we have all the necessary elements to implement the miniMEDS signature scheme. We are going to use the same split of algorithms that appears in the miniMEDS paper.
+
+\subsubsection{Corank-1 Point Sampler}
+
+To sample a corank-1 point we use rejection sampling. The paper gives a more optimized sampler, BSGS-FLV, but as speed is not an important part of our implementation, we decided to stay with the simpler one.
+
+\begin{algorithm}[H]
+\caption{Sample Corank-1 by rejection sampling}\label{alg:rejection}
+\begin{algorithmic}[1]
+\Require 3-tensor $\mathcal{T}\in\mathbb{F}_q^{n\times n\times n}$
+\Ensure A vector $\mathbf{u}\in\mathbb{F}_q^n$ such that $\mathcal{T}(\mathbf{u},-,-)$ has rank $n-1$
+\While{true}
+  \State Sample $\mathbf{u}\xleftarrow{\$}\mathbb{F}_q^n$
+  \State Compute $\mathbf{M}\leftarrow\mathcal{T}(\mathbf{u},-,-)=\sum_{a=1}^{n}u_a\,\mathcal{T}(\mathbf{e}_a,-,-)$
+  \If{$\mathrm{rank}(\mathbf{M})=n-1$}
+    \State \Return $\mathbf{u}$
+  \EndIf
+\EndWhile
+\end{algorithmic}
+\end{algorithm}
+
+\pagebreak
+
+\subsubsection{Corank1Walk and Canonical Form}
+
+The Corank1Walk algorithm (\cref{alg:walk}) turns a corank-1 point into three matrices $\mathbf{L}_U$, $\mathbf{L}_V$ and $\mathbf{L}_W$, one for each axis of the tensor. Starting from the point $\mathbf{u}_1$, it repeatedly contracts the tensor with the current vector and takes the one-dimensional right kernel of the resulting matrix as the next vector, moving cyclically through the three axes: $\mathbf{u}_i \to \mathbf{v}_i \to \mathbf{w}_i \to \mathbf{u}_{i+1}$. The vectors collected in this way are the columns of $\mathbf{L}_U$, $\mathbf{L}_V$ and $\mathbf{L}_W$. The prover uses the walk to commit, and the verifier repeats it on the point it receives in order to rebuild the isometry. The walk fails if a contraction does not have corank 1 or if a new vector is linearly dependent on the previous ones.
+
+\begin{algorithm}[H]
+\caption{$\textsf{Corank1Walk}(\mathcal{T},\mathbf{u})$ \cite[Alg.~6]{minimeds}}\label{alg:walk}
+\begin{algorithmic}[1]
+\Require 3-tensor $\mathcal{T}$, and a corank-1 point $\mathbf{u}$
+\State $\mathbf{u}_1\leftarrow\mathbf{u}$
+\State $L_U\leftarrow(\mathbf{u}_1)$, $L_V\leftarrow()$, $L_W\leftarrow()$
+\For{$i=1$ to $n$}
+  \State ``Find a vector $\mathbf{v}_i$ in the right kernel of $\mathcal{T}(\mathbf{u}_i,-,-)$''
+  \If{$\mathcal{T}(\mathbf{u}_i,-,-)$ is not corank-1 or $\mathbf{v}_i\in\mathrm{Span}(L_V)$}
+    \State \Return ``fail''
+  \EndIf
+  \State $L_V\leftarrow(L_V,\mathbf{v}_i)$
+  \State ``Find a vector $\mathbf{w}_i$ that is in the right kernel of $\mathcal{T}(-,\mathbf{v}_i,-)$''
+  \If{$\mathcal{T}(-,\mathbf{v}_i,-)$ is not corank-1 or $\mathbf{w}_i\in\mathrm{span}(L_W)$}
+    \State \Return ``fail''
+  \EndIf
+  \State $L_W\leftarrow(L_W,\mathbf{w}_i)$
+  \If{$i==n$}
+    \State \textbf{break}
+  \EndIf
+  \State ``Find a vector $\mathbf{u}_{i+1}$ that is in the right kernel of $\mathcal{T}(-,-,\mathbf{w}_i)$''
+  \If{$\mathcal{T}(-,-,\mathbf{w}_i)$ is not corank-1 or $\mathbf{u}_{i+1}\in\mathrm{span}(L_U)$}
+    \State \Return ``fail''
+  \EndIf
+  \State $L_U\leftarrow(L_U,\mathbf{u}_{i+1})$
+\EndFor
+\State Define $\mathbf{L}_U=[\mathbf{u}_1,..,\mathbf{u}_n]$, $\mathbf{L}_V=[\mathbf{v}_1,..,\mathbf{v}_n]$, $\mathbf{L}_W=[\mathbf{w}_1,..,\mathbf{w}_n]$.
+\State \Return $\mathbf{L}_U,\mathbf{L}_V,\mathbf{L}_W$
+\end{algorithmic}
+\end{algorithm}
+
+To optimize the signature further, miniMEDS transforms these matrices into canonical form with a scale algorithm. This creates the $\epsilon$-canon algorithm that we are going to use in the implementation and that wraps both the scale algorithm and the corank-1 walk.
+\begin{algorithm}[H]
+\caption{$\textsf{Scale}()$ \cite[Alg.~7]{minimeds}}\label{alg:scale}
+\begin{algorithmic}[1]
+\Require 3-tensor $\mathcal{T}$
+\State Define, for $i,j,k\ge 3$:
+  \begin{align*}
+    &a_i\leftarrow\mathcal{T}(\mathbf{e}_i,\mathbf{e}_2,\mathbf{e}_1),\ b_j\leftarrow\mathcal{T}(\mathbf{e}_1,\mathbf{e}_j,\mathbf{e}_1),\ c_k\leftarrow\mathcal{T}(\mathbf{e}_1,\mathbf{e}_2,\mathbf{e}_k),\\
+    &d_1\leftarrow\mathcal{T}(\mathbf{e}_1,\mathbf{e}_2,\mathbf{e}_1),\ d_2\leftarrow\mathcal{T}(\mathbf{e}_2,\mathbf{e}_3,\mathbf{e}_5),\ d_3\leftarrow\mathcal{T}(\mathbf{e}_1,\mathbf{e}_3,\mathbf{e}_2),\ d_4\leftarrow\mathcal{T}(\mathbf{e}_2,\mathbf{e}_1,\mathbf{e}_2).
+  \end{align*}
+\State Define
+  \begin{align*}
+    &h_1\leftarrow 1,\ h_2\leftarrow b_3/d_3,\\
+    &f_1\leftarrow 1/d_1,\ f_2\leftarrow(d_1^2\cdot 1\cdot d_2)^{-1}b_3c_5,\\
+    &g_1\leftarrow 1/(f_2h_2d_4),\ g_2\leftarrow 1,
+  \end{align*}
+\State For $3\le i,j,k\le n$, define
+  \[ f_i=d_1f_1/a_i,\qquad g_j=d_1g_2/b_j,\qquad h_k=d_1h_1/c_k \]
+\State Define $\mathbf{F}=\mathrm{diag}(f_1,\dots,f_n)$, $\mathbf{G}=\mathrm{diag}(g_1,\dots,g_n)$, $\mathbf{H}=\mathrm{diag}(h_1,\dots,h_n)$.
+\State \Return $\mathbf{F},\mathbf{G},\mathbf{H}$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{$\mathcal{E}_{canon}(\mathcal{T},\mathbf{u})$ \cite[Alg.~5]{minimeds}}\label{alg:ecanon}
+\begin{algorithmic}[1]
+\Require 3-tensor $\mathcal{T}$, and a corank-1 point $\mathbf{u}$
+\State Construct $(\mathbf{L}_u,\mathbf{L}_v,\mathbf{L}_w)\leftarrow\textsf{Corank1Walk}(\mathcal{T},\mathbf{u})$.
+\State Compute $\tilde{\mathcal{T}}_{\mathbf{u}}\leftarrow(\mathbf{L}_u,\mathbf{L}_v,\mathbf{L}_w)\star\mathcal{T}$.
+\State Construct $(\mathbf{F},\mathbf{G},\mathbf{H})\leftarrow\textsf{Scale}(\tilde{\mathcal{T}}_{\mathbf{u}})$.
+\State Compute $\mathcal{T}_{\mathbf{u}}\leftarrow(\mathbf{F},\mathbf{G},\mathbf{H})\star\tilde{\mathcal{T}}_{\mathbf{u}}$
+\State \Return $\mathcal{T}_{\mathbf{u}}$.
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{$\Sigma$-Protocol}
+
+The $\Sigma$-protocol follows the same principle we explained before. The algorithm just introduces the specifics for miniMEDS.
+
+\begin{algorithm}[H]\caption{miniMEDS $\Sigma$-protocol \cite[Alg.~8]{minimeds}}\label{alg:minimeds}\small
+\begin{minipage}[t]{0.48\linewidth}
+\par\medskip\noindent\textbf{Public Data}\par\nopagebreak
+$q,n\in\mathbb{N}$\quad $\mathbf{A}_0=\mathbf{I}_n\in\mathrm{GL}_n(q)$,\\
+$\mathbf{B}_0=\mathbf{I}_n\in\mathrm{GL}_n(q)$,\\
+$\mathbf{C}_0=\mathbf{I}_n\in\mathrm{GL}_n(q)$.
+\par\medskip\noindent\textbf{II. Commit$(\mathsf{pk})$}\par\nopagebreak
+\begin{enumerate}[leftmargin=1.6em,itemsep=0pt,topsep=2pt,label=\arabic*.]
+  \item \textbf{Repeat}
+  \begin{enumerate}[label=(\alph*),leftmargin=1.6em,itemsep=0pt,topsep=2pt]
+    \item $\mathbf{u}_1\xleftarrow{\$}\textsf{SampleCorank1}(\mathcal{T}_0)$
+    \item $(\mathbf{L}_U,\mathbf{L}_V,\mathbf{L}_W)\leftarrow\textsf{Corank1Walk}(\mathcal{T}_0,\mathbf{u}_1)$
+    \item $(\mathbf{F},\mathbf{G},\mathbf{H})\leftarrow\textsf{Scale}((\mathbf{L}_U,\mathbf{L}_V,\mathbf{L}_W)\star\mathcal{T}_0)$
+  \end{enumerate}
+  \textbf{Until} $(\mathbf{L}_U,\mathbf{L}_V,\mathbf{L}_W)\neq\perp$ and $(\mathbf{F},\mathbf{G},\mathbf{H})\neq\perp$.
+  \item Set $\mathcal{T}_C\leftarrow(\mathbf{L}_U\cdot\mathbf{F},\mathbf{L}_V\cdot\mathbf{G},\mathbf{L}_W\cdot\mathbf{H})\star\mathcal{T}_0$
+  \item $\mathsf{cmt}\leftarrow\mathcal{T}_C$
+  \item Return $\mathsf{cmt}$
+\end{enumerate}
+\par\medskip\noindent\textbf{IV. Response$(\mathsf{sk},\mathsf{pk},\mathsf{cmt},\mathsf{ch})$}\par\nopagebreak
+\begin{enumerate}[leftmargin=1.6em,itemsep=0pt,topsep=2pt,label=\arabic*.]
+  \item $\mathsf{resp}\leftarrow\mathbf{A}_{\mathsf{ch}}^{-1}\cdot\mathbf{u}_1$
+  \item Return $\mathsf{resp}$.
+\end{enumerate}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\par\medskip\noindent\textbf{I. Keygen$()$}\par\nopagebreak
+\begin{enumerate}[leftmargin=1.6em,itemsep=0pt,topsep=2pt,label=\arabic*.]
+  \item $\mathcal{T}_0\xleftarrow{\$}\mathbb{F}_q^n\times\mathbb{F}_q^n\times\mathbb{F}_q^n$.
+  \item $(\mathbf{A}_1,\mathbf{B}_1,\mathbf{C}_1)\xleftarrow{\$}\mathrm{GL}_n(q)\times\mathrm{GL}_n(q)\times\mathrm{GL}_n(q)$.
+  \item Set $\mathcal{T}_1\leftarrow(\mathbf{A}_1,\mathbf{B}_1,\mathbf{C}_1)\star\mathcal{T}_0$.
+  \item Set $\mathsf{sk}\leftarrow(\mathbf{A}_1,\mathbf{B}_1,\mathbf{C}_1)$, $\mathsf{pk}=(\mathcal{T}_0,\mathcal{T}_1)$.
+  \item Return $(\mathsf{sk},\mathsf{pk})$.
+\end{enumerate}
+\par\medskip\noindent\textbf{III. Challenge$()$}\par\nopagebreak
+\begin{enumerate}[leftmargin=1.6em,itemsep=0pt,topsep=2pt,label=\arabic*.]
+  \item $\mathsf{ch}\xleftarrow{\$}\{0,1\}$.
+  \item Return $\mathsf{ch}$.
+\end{enumerate}
+\par\medskip\noindent\textbf{V. Verify$(\mathsf{pk},\mathsf{cmt},\mathsf{ch},\mathsf{resp})$}\par\nopagebreak
+\begin{enumerate}[leftmargin=1.6em,itemsep=0pt,topsep=2pt,label=\arabic*.]
+  \item Parse $\mathsf{resp}$ into $\mathbf{u}'$.
+  \item \textbf{Repeat}
+  \begin{enumerate}[label=(\alph*),leftmargin=1.6em,itemsep=0pt,topsep=2pt]
+    \item $(\mathbf{L}_U',\mathbf{L}_V',\mathbf{L}_W')\leftarrow\textsf{Corank1Walk}(\mathcal{T}_{\mathsf{ch}},\mathbf{u}')$
+    \item $(\mathbf{F}',\mathbf{G}',\mathbf{H}')\leftarrow\textsf{Scale}((\mathbf{L}_U',\mathbf{L}_V',\mathbf{L}_W')\star\mathcal{T}_{\mathsf{ch}})$
+  \end{enumerate}
+  \textbf{Until} $(\mathbf{L}_U',\mathbf{L}_V',\mathbf{L}_W')\neq\perp$ and $(\mathbf{F}',\mathbf{G}',\mathbf{H}')\neq\perp$.
+  \item Set $\mathsf{cmt}'\leftarrow(\mathbf{L}_U'\cdot\mathbf{F}',\mathbf{L}_V'\cdot\mathbf{G}',\mathbf{L}_W'\cdot\mathbf{H}')\star\mathcal{T}_{\mathsf{ch}}$\\
+    If $\mathsf{cmt}'=\perp$, return ``reject''.
+  \item If $\mathsf{cmt}'=\mathsf{cmt}$, return ``accept''. Otherwise, return ``reject''.
+\end{enumerate}
+\end{minipage}
+\end{algorithm}
+
+\subsubsection{miniMEDS}
+
+Finally, all these algorithms combine to create the miniMEDS signature scheme. We present here the key generator, the sign algorithm and the verify algorithm.
+
+\begin{algorithm}[H]
+\caption{KeyGen \cite[Alg.~10]{minimeds}}\label{alg:keygen}
+\begin{algorithmic}[1]
+\Require Security parameters $(n,\ell,t,q)$
+\Ensure Public key $\mathsf{pk}=(\mathcal{T}_0,\mathcal{T}_1)$, secret key $\mathsf{sk}=\mathbf{A}_1^{-1}$
+\State $\mathrm{seed}_{\mathcal{T}_0}\xleftarrow{\$}\mathbb{F}_2^t$
+\State $\mathcal{T}_0\overset{\$}{\leftarrow}\mathrm{seed}_{\mathcal{T}_0}\ \mathbb{F}_q^n\times\mathbb{F}_q^n\times\mathbb{F}_q^n$
+\State $(\mathbf{A}_1,\mathbf{B}_1,\mathbf{C}_1)\xleftarrow{\$}\mathrm{GL}_n(q)\times\mathrm{GL}_n(q)\times\mathrm{GL}_n(q)$
+\State $\mathcal{T}_1\leftarrow(\mathbf{A}_1,\mathbf{B}_1,\mathbf{C}_1)\star\mathcal{T}_0$
+\State $\mathsf{pk}=(\mathrm{seed}_{\mathcal{T}_0},\mathcal{T}_1)$,\quad $\mathsf{sk}\leftarrow\mathbf{A}_1^{-1}$
+\State \Return $(\mathsf{pk},\mathsf{sk})$
+\end{algorithmic}
+\end{algorithm}
+
+%--------------------------------------------------------------------
+\begin{algorithm}[H]
+\caption{Sign$(\mathsf{sk},\mathsf{pk},m)$ \cite[Alg.~11]{minimeds}}\label{alg:sign}
+\begin{algorithmic}[1]
+\Require $\mathsf{sk}=\mathbf{A}_1^{-1}$, $\mathsf{pk}=(\mathrm{seed}_{\mathcal{T}_0},\mathcal{T}_1)$, message $m$
+\Ensure Signature $\sigma=(h,\mu_0,\dots,\mu_{t-1})$
+\State $\mathcal{T}_0\overset{\$}{\leftarrow}\mathrm{seed}_{\mathcal{T}_0}\ \mathbb{F}_q^n\times\mathbb{F}_q^n\times\mathbb{F}_q^n$
+\State $(\mathbf{A},\mathbf{B},\mathbf{C})\xleftarrow{\$}\mathrm{GL}_n(q)\times\mathrm{GL}_n(q)\times\mathrm{GL}_n(q)$
+\State $\mathcal{B}_0\leftarrow(\mathbf{A},\mathbf{B},\mathbf{C})\star\mathcal{T}_0$ \Comment{blinded tensor}
+\For{$i=0$ to $t-1$}
+  \State $\mathbf{u}_i\leftarrow\textsf{SampleCorank1}(\mathcal{T}_0)$ \Comment{random corank-1 point (Alg.~\ref{alg:rejection})}
+  \State $\tilde{\mathbf{u}}_i=\mathbf{A}^{-1}\mathbf{u}_i$ \Comment{map to blinded coordinates}
+  \State $(\mathbf{L}_U,\mathbf{L}_V,\mathbf{L}_W)\leftarrow\textsf{Corank1Walk}(\mathcal{B}_0,\tilde{\mathbf{u}}_i,\ell)$
+  \State $\mathcal{R}_i\leftarrow(\mathbf{L}_U,\mathbf{L}_V,\mathbf{L}_W)\star_{n\to\ell}\mathcal{B}_0$ \Comment{$\mathrm{O}(n^3m)$}
+  \State $(\mathbf{f}_i,\mathbf{g}_i,\mathbf{h}_i)\leftarrow\textsf{Scale}(\mathcal{R}_i)$
+  \State $\mathcal{T}_i\leftarrow(\mathrm{diag}(\mathbf{f}_i),\mathrm{diag}(\mathbf{g}_i),\mathrm{diag}(\mathbf{h}_i))\star_{\ell\to\ell}\mathcal{R}_i$ \Comment{$\mathrm{O}(m^3)$}
+\EndFor
+\State $d\leftarrow\mathrm{Hash}(\mathcal{T}_0\,|\,\mathcal{T}_1\,|\,\dots\,|\,\mathcal{T}_{t-1}\,|\,m)$ \Comment{$d=(d_0,\dots,d_{t-1})$}
+\For{$i=0$ to $t-1$}
+  \If{$d_i=0$}
+    \State $\mu_i\leftarrow\mathbf{u}_i$
+  \Else
+    \State $\mu_i\leftarrow\mathbf{A}_1^{-1}\mathbf{u}_i$
+  \EndIf
+\EndFor
+\State \Return $\sigma=(d,\mu_0,\dots,\mu_{t-1})$
+\end{algorithmic}
+\end{algorithm}
+
+%--------------------------------------------------------------------
+\begin{algorithm}[H]
+\caption{Verify$(\mathsf{pk},m,\sigma)$ \cite[Alg.~12]{minimeds}}\label{alg:verify}
+\begin{algorithmic}[1]
+\Require $\mathsf{pk}=(\mathrm{seed}_{\mathcal{T}_0},\mathcal{T}_1)$, message $m$, signature $\sigma=(d,\mu_0,\dots,\mu_{t-1})$
+\Ensure Accept or Reject
+\State $\mathcal{T}_0\overset{\$}{\leftarrow}\mathrm{seed}_{\mathcal{T}_0}\ \mathbb{F}_q^n\times\mathbb{F}_q^n\times\mathbb{F}_q^n$
+\For{$i=0$ to $t-1$}
+  \State $\mathcal{T}^{(i)}\leftarrow\mathcal{T}_{d_i}$
+  \State $(\mathbf{L}_U,\mathbf{L}_V,\mathbf{L}_W)\leftarrow\textsf{Corank1Walk}(\mathcal{T}^{(i)},\mu_i)$
+  \State $\mathcal{R}_i\leftarrow(\mathbf{L}_U,\mathbf{L}_V,\mathbf{L}_W)\star_{n\to\ell}\mathcal{T}^{(i)}$ \Comment{$\mathrm{O}(n^3m)$}
+  \State $(\mathbf{f}_i,\mathbf{g}_i,\mathbf{h}_i)\leftarrow\textsf{Scale}(\mathcal{R}_i)$
+  \State $\mathcal{T}_i\leftarrow(\mathrm{diag}(\mathbf{f}_i),\mathrm{diag}(\mathbf{g}_i),\mathrm{diag}(\mathbf{h}_i))\star_{\ell\to\ell}\mathcal{R}_i$ \Comment{$\mathrm{O}(m^3)$}
+\EndFor
+\State $d'\leftarrow\mathrm{Hash}(\mathcal{C}_0\,|\,\mathcal{C}_1\,|\,\dots\,|\,\mathcal{C}_{t-1}\,|\,m)$
+\If{$d'=d$}
+  \State \Return Accept
+\Else
+  \State \Return Reject
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\pagebreak
+
+\section{SageMath and Pixi}
+
+SageMath is a mathematics software system built on top of Python. It contains finite fields, matrices, vectors and other helpful tools that we can use to make a more readable implementation of miniMEDS, which is the main goal of this project.
+
+We also used Pixi as an environment manager. It installs packages from conda-forge, including SageMath, and also manages PyPI packages. It makes the code reproducible on any machine, in an isolated environment. Moreover, it lets us define a series of commands once, to be used by everyone.
