@@ -17,6 +17,9 @@
 \usepackage{algpseudocode}   % \State, \If, \While, ... (loads algorithmicx)
 \usepackage{enumitem}        % used by the protocol (two-column) algorithms
 \usepackage{hyperref}       % Package for cross referencing (also loads url package)
+\makeatletter
+\renewcommand{\theHALG@line}{\thealgorithm.\arabic{ALG@line}} % unique PDF anchors for algorithm lines
+\makeatother
 \usepackage{cleveref}       % improved cross referencing
 \usepackage{textcomp}       % \textdegree = °C and other useful symbols
 \usepackage[english]{babel} % localisation 

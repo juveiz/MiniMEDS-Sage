@@ -14,7 +14,7 @@
 *.lot
 *.xdv
 main.pdf
-miniMeds_python-Juan_Velasco.pdf
+#miniMeds_python-Juan_Velasco.pdf
 
 # Editor (AUCTeX)
 .auctex-auto/

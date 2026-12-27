@@ -1,10 +1,10 @@
 \chapter{Evaluation}\label{ch:evaluation}
 
-Once the implementation is done we evaluated if the implementation is correct. To do that we have created three different type of tests: unit test, cross-check tests and an end-to-end test. Each one of them covers different parts of the evaluation and we are going to explain how they do it.
+Once the implementation is done, we evaluate whether it is correct. To do that we have created three different types of tests: unit tests, cross-check tests and an end-to-end test. Each one of them covers a different part of the evaluation, and we explain below how they do it.
 
 \section{Unit Tests}
 
-Unit testing is the practice of testing small components of the implementation to check that each one of this components works as expected. This is useful during the development because it help us test it before units are integrated with other parts of the implementation and can help us detect breaking changes when modifying the code, which can be useful also for future modifications.
+Unit testing is the practice of testing small components of the implementation to check that each one of these components works as expected. This is useful during development because it helps us test each unit before it is integrated with other parts of the implementation. It also helps us detect breaking changes when modifying the code, which is useful for future modifications as well.
 
 These unit tests are in \texttt{tests/}, use the insecure toy parameters $q=101$, $n=6$, $\ell=5$ and cover:
 \begin{itemize}
@@ -22,34 +22,69 @@ These unit tests are in \texttt{tests/}, use the insecure toy parameters $q=101$
 
 \section{Cross-check Tests}
 
-One of the main objectives of the project was to check that the implementation done in SageMath is correct and consistent with the C implementation. For this we created several cross-check tests that check some algorithm outputs are the same as the C implementation given the necessary parameters.
+One of the main objectives of the project was to check that the implementation done in SageMath is correct and consistent with the C implementation. For this we created several cross-check tests that check that the outputs of some algorithms are the same as those of the C implementation given the same inputs.
 
-All these cross-check tests share the same structure: we have an algorithm that we want to cross-check and we run it in SageMath; then we write in a different file the inputs needed for the algorithm to run in the C implementation and the output; we execute the algorithm in C with the fixed inputs and finally we check both outputs are equal. To achieve it, we have created a \texttt{cross\_check} file in both the SageMath and the C implementation. The algorithms that we have cross-checked are corank-1 walk, scale, sign and verify. Note that we do not test the $\epsilon$-canon algorithm as it is a combination from the corank-1 walk and the scale algorithms. We also do not test here the $\Sigma$-protocol as it is done in the sign and verify algorithms.
+All these cross-check tests share the same structure: we have an algorithm that we want to cross-check and we run it in SageMath; then we write the inputs needed by the C implementation, and the Sage output, to separate files; we execute the algorithm in C with the fixed inputs and finally we check that both outputs are equal. To achieve this, we have created a \texttt{cross\_check} file in both the SageMath and the C implementation. The algorithms that we have cross-checked are the corank-1 walk, scale, sign and verify. Note that we do not test the $\epsilon$-canon algorithm separately, as it is a combination of the corank-1 walk and the scale algorithms. We also do not test the $\Sigma$-protocol here, as it is covered by the sign and verify algorithms.
 
 \subsection{SageMath Cross-check}
 
-The SageMath implementation contains helper functions to read and write tensors and integers in a file, generator functions for the inputs for each algorithms and checker functions that made the final check.
+The SageMath implementation contains helper functions to read and write tensors and integers in a file, generator functions for the inputs of each algorithm and checker functions that perform the final comparison.
 
-Of particular note is the inputs that are generated so the C implementation can also create the results. These are:
+Of particular note are the inputs that are generated so that the C implementation can also compute the results. These are:
 \begin{itemize}
   \item \textbf{Corank-1 walk:} tensor $\mathcal{T}$ and corank-1 point $u$.
   \item \textbf{Scale:} tensor $\mathcal{T}$.
   \item \textbf{Sign:} tensors $\mathcal{T}_0$ and $\mathcal{T}_1$, matrix $A_1^{-1}$, message $\mathsf{msg}$ of 16 bytes and corank-1 points $u_0,\dots,u_{t-1}$.
-  \item \textbf{Verify: } tensors $\mathcal{T}_0$ and $\mathcal{T}_1$, message $\mathsf{msg}$ of 16 bytes, challenge bits $h$ and responses $\mu$.
+  \item \textbf{Verify:} tensors $\mathcal{T}_0$ and $\mathcal{T}_1$, message $\mathsf{msg}$ of 16 bytes, challenge bits $h$ and responses $\mu$.
 \end{itemize}
 
 \subsection{C Cross-check}
 
-We cannot use directly the functions from the C code so we have to create a wrapper around them to be able to use our inputs on it. We also need helper functions to read the input files and create the output files for the SageMath check.
+We cannot use the functions of the C code directly, so we have to create a wrapper around them to feed them our inputs. We also need helper functions to read the input files and to create the output files for the SageMath check.
 
-Depending on the algorithm to cross-check, the adaptations are different:
+The adaptations depend on the algorithm to cross-check:
 
 \begin{itemize}
-  \item \textbf{Corank-1 walk:} there is no direct equivalent to the paper (and our implementation) algorithm so we created it for these purpose. It uses \texttt{tensor\_build\_bca} and \texttt{tensor\_build\_acb} from contract.c, \texttt{algo3\_first\_part} from algo3.c and \texttt{TT\_MMM} from contract.c.
-  \item \textbf{Scale:} calls \texttt{compute\_fgh\_from\_tildeC} and \texttt{tensor\_apply\_diag\_scalings} from algo3.c.
-  \item \textbf{Sign:} we recreated the original \texttt{sign\_sk()} from sign.c to use the specific input values.
-  \item \textbf{Verify:} we can use directly the function in C \texttt{verify\_pk()} as the only thing we need to check is that the verification is correct or incorrect in both implementations.
+  \item \textbf{Corank-1 walk:} there is no direct equivalent of the paper's algorithm (and of our implementation) in the C code, so we created one for this purpose. It uses \texttt{tensor\_build\_bca}, \texttt{tensor\_build\_acb} and \texttt{TT\_MMM} from \texttt{contract.c}, and \texttt{algo3\_first\_part} from \texttt{algo3.c}.
+  \item \textbf{Scale:} calls \texttt{compute\_fgh\_from\_tildeC} and \texttt{tensor\_apply\_diag\_scalings} from \texttt{algo3.c}.
+  \item \textbf{Sign:} we recreated the original \texttt{sign\_sk()} from \texttt{sign.c} so that it uses the given input values.
+  \item \textbf{Verify:} we can use the C function \texttt{verify\_pk()} directly, as the only thing we need to check is that both implementations accept or reject the same signatures.
 \end{itemize}
+
+\section{End-to-end Cross-check}
+
+Finally we complete the testing with an end-to-end signing test. We only need the signing because the end-to-end verify test corresponds with the verify cross-check test. With these test we can make sure that the full SageMath implementation reproduces the C implementation, and therefore, our implementation is correct.
+
+To make both implementation equivalents we have made some additions to the C and SageMath implementation. As we have stated during the report, the C implementation uses the BSGS-FLV sampler for the corank-1 point, so we decided to implement the rejection sampler for corank-1 points in C and add a flag so we can choose which one to use during testing.
+
+For the SageMath code, we need to implement the same random number generator (RNG) that C uses, which will let us use only the same seed in both implementations to get the same results. For this we implemented in \texttt{scripts/c\_compat.py} the Shake256 RNG stream and the functions that draws random elements of the field, matrices and invertible matrices; the rejection sampler for corank-1 points and the versions of key generation and sign that use this elements. With these changes, the pseudocode for the end-to-end testing is:
+
+\begin{algorithm}[H]\caption{CheckE2E: replay the seeded C KeyGen and Sign in Sage}\small
+\begin{algorithmic}[1]
+\Require seed $s$, out\_e2e from \texttt{cross\_test e2e} $s$ (C built with the naive sampler)
+\If{$\mathsf{C}.\texttt{params} \ne (q,n,\ell,t)$} \Return parameter mismatch \EndIf
+\State $\mathsf{stream} \leftarrow$ SHAKE256 stream seeded with $(i + s) \bmod 256$ for $i < 48$ \Comment{the same stream as C}
+\Statex \textbf{KeyGen} (\texttt{key\_gen.c})
+\State $\mathcal{T}_0 \leftarrow$ slices $I, M_1, \dots, M_{n-1}$ with each $M_i$ drawn from $\mathsf{stream}$
+\State $A_1, B_1, C_1 \leftarrow$ invertible matrices drawn from $\mathsf{stream}$
+\State $\mathcal{T}_1 \leftarrow \mathcal{T}_0.\mathrm{transform}(A_1,B_1,C_1)$
+\If{$\mathsf{C}.\mathcal{T}_0, \mathsf{C}.\mathcal{T}_1, \mathsf{C}.A_1^{-1}$ differ from Sage} \Return mismatches \Comment{later values depend on the stream, so stop}
+\EndIf
+\If{$\mathsf{C}.\texttt{sign\_ok} \ne 1$} \Return retry budget of C exhausted \EndIf
+\Statex \textbf{Sign} (\texttt{sign.c}, naive sampler, \texttt{fixed\_piv} kernel)
+\State $A, B, C \leftarrow$ invertible matrices drawn from $\mathsf{stream}$; $\;\mathcal{T}_0' \leftarrow \mathcal{T}_0.\mathrm{transform}(A,B,C)$
+\For{$i = 0, \dots, t-1$}
+  \Repeat
+    \State $x \leftarrow$ \textsc{SampleCorank1}$(\mathcal{T}_0)$ using $\mathsf{stream}$
+    \State $\mathsf{res} \leftarrow$ \textsc{Ecanon}$(\mathcal{T}_0', A^{-1}x, \ell)$ with the \texttt{fixed\_piv} kernel
+  \Until{$\mathsf{res} \ne \bot$} \Comment{C retries the whole round on any failure}
+  \State $\mathsf{cmt}_i \leftarrow \mathsf{res}.\mathcal{T}_C$; $\;x_i \leftarrow x$
+\EndFor
+\State $h \leftarrow \mathrm{Hash}(\mathsf{cmt}_0\|\cdots\|\mathsf{cmt}_{t-1}\|\mathsf{msg})$ with $\mathsf{msg} = (0,1,\dots,15)$
+\State $\mu_i \leftarrow x_i$ if $h_i = 0$, else $A_1^{-1} x_i$
+\If{$\mathsf{C}.h \ne h$ or $\mathsf{C}.\mu \ne \mu$} report mismatch (and the rounds where $\mu$ differs) \EndIf
+\end{algorithmic}
+\end{algorithm}
 
 \section{How to Test}\label{sec:testing}
 
@@ -65,16 +100,44 @@ pixi run check      # format check + lint + tests
 
 \subsection{Cross-check against the C reference}
 
-\texttt{scripts/cross\_check.py} compares the Sage implementation with the C reference through the helper binary \texttt{cross\_test}. First build the binary (in the commented C reference folder, \texttt{MiniMEDS-comentado/ref}):
+\paragraph{Walk, scale, sign and verify.}
+\begin{enumerate}
+  \item Build the C helper for level~0:
 \begin{verbatim}
-make BIN=cross_test LEVEL=1            # add NAIVE=1 for the e2e mode
+cd MiniMEDS/ref
+make clean && make BIN=cross_test LEVEL=0
 \end{verbatim}
-Then run, from \texttt{miniMeds-Sage}:
+  \item Run the cross-check from the Sage folder:
 \begin{verbatim}
-pixi run python scripts/cross_check.py --level 1 run \
-    --bin ../MiniMEDS-comentado/ref/cross_test --cases 100
+cd ../../miniMeds-Sage
+pixi run python scripts/cross_check.py --level 0 run \
+    --bin ../MiniMEDS/ref/cross_test --cases 100
 \end{verbatim}
-For each seed the script generates the inputs, runs every mode of \texttt{cross\_test}, and compares the results. The modes are the corank-1 walk, \texttt{scale}, signing and verification, plus the seeded end-to-end mode with \texttt{--e2e}. The \texttt{gen} and \texttt{check} subcommands perform the two halves separately. C and Sage choose different kernel representatives, so vectors are compared after normalising their first non-zero entry to~1.
+\end{enumerate}
+
+\paragraph{Seeded end-to-end mode (e2e).} This mode replays the C KeyGen and Sign in Sage from the same SHAKE256 stream. It needs the C binary built with the naive corank-1 sampler (\texttt{NAIVE=1}) and the flag \texttt{--e2e}; it runs in addition to the four modes above.
+\begin{enumerate}
+  \item Build the C helper with the naive sampler:
+\begin{verbatim}
+cd MiniMEDS/ref
+make clean && make BIN=cross_test LEVEL=0 NAIVE=1
+\end{verbatim}
+  \item Run the cross-check with \texttt{--e2e}:
+\begin{verbatim}
+cd ../../miniMeds-Sage
+pixi run python scripts/cross_check.py --level 0 run \
+    --bin ../MiniMEDS/ref/cross_test --cases 1 --e2e
+\end{verbatim}
+\end{enumerate}
+The script prints \texttt{OK: 0 mismatch(es) over N case(s)} if Sage and C agree. To run e2e for several levels in one go, use \texttt{./run\_e2e\_all\_levels.sh [level ...]} from the project root; it rebuilds the C helper for each level.
+
+\paragraph{Options and files.}
+\begin{itemize}
+  \item \texttt{--level} selects 0, 1, 3 or 5; \texttt{--cases} sets the number of seeds and \texttt{--first-seed} the first one.
+  \item The input and output files (\texttt{in\_<mode>.txt}, \texttt{out\_<mode>.txt}) are written to \linebreak \texttt{scripts/cross\_check\_out/} unless \texttt{--dir} is given.
+  \item The \texttt{gen} and \texttt{check} subcommands perform the two halves separately: \texttt{gen} writes the inputs, and \texttt{check} compares the outputs after you run \texttt{cross\_test} by hand.
+\end{itemize}
+For each seed the script generates the inputs, runs every mode of \texttt{cross\_test} and compares the results. C and Sage choose different kernel representatives, so vectors are compared after normalising their first non-zero entry to~1.
 
 \section{Results}
 
