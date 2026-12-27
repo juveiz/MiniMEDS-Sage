@@ -22,6 +22,8 @@ from minimeds_sage import (
 )
 
 # LEVEL -> (q, n, l); must match ref/config.h of the compiled cross_test
+DEFAULT_DIR = Path(__file__).resolve().parent / "cross_check_out"
+
 LEVELS = {0: (101, 6, 5), 1: (4093, 25, 9), 3: (4093, 34, 11), 5: (4093, 44, 12)}
 # LEVEL -> number of rounds t (level 0 is a toy value, Sage-only)
 ROUNDS = {0: 8, 1: 128, 3: 192, 5: 256}
@@ -279,19 +281,25 @@ def check_e2e(args, dirpath: Path) -> list[str]:
         )
         if not same:
             errors.append(f"e2e keygen: {name} differs")
+
     if errors:
         print("[e2e] keygen mismatch: skipping sign (the streams are out of step)")
         return errors
 
     print(f"[e2e] C sign_ok = {out['sign_ok'][0]}")
+
     if out["sign_ok"][0] != 1:
         return ["e2e sign: C sign_ok = 0 (retry budget exhausted)"]
 
     print("[e2e] Sage replays sign:")
+
     h, mus = sign_c(stream, T0, a_inv, l, t, bytes(range(MSG_LEN)), bits)
+
     print(f"[e2e] C    h = {''.join(map(str, out['h']))}")
     print(f"[e2e] Sage h = {''.join(map(str, h))}")
+
     mu = [int(x) for m in mus for x in m]
+
     for name, same in (("h", out["h"] == h), ("mu", out["mu"] == mu)):
         print(f"[e2e] sign {name}: {'match' if same else 'DIFFERS'}")
         if not same:
@@ -353,7 +361,9 @@ def run(args, dirpath: Path) -> list[str]:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--level", type=int, default=0, choices=sorted(LEVELS))
-    p.add_argument("--dir", type=Path, default=Path("."))
+    p.add_argument(
+        "--dir", type=Path, default=DEFAULT_DIR, help="folder for in_/out_ files"
+    )
     p.add_argument("--kernel", default="fast", choices=("fast", "fixed_piv"))
     sub = p.add_subparsers(dest="cmd", required=True)
 

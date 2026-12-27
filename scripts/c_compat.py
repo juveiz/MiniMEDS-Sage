@@ -7,7 +7,7 @@ from hashlib import shake_256
 from sage.all import GF, identity_matrix, matrix, vector
 
 from minimeds_sage import Tensor, ecanon
-from minimeds_sage.signature import hash_challenges
+from minimeds_sage.miniMEDS import hash_challenges
 
 SEED_LEN = 48  # cross_test e2e seeds rng.c with entropy[i] = i
 

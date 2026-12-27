@@ -1,7 +1,7 @@
 import pytest
 
 from minimeds_sage import SigmaProtocol, TensorSpace
-from minimeds_sage.signature import MiniMeds
+from minimeds_sage.miniMEDS import MiniMeds
 
 
 @pytest.fixture

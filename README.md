@@ -11,7 +11,7 @@ The code mirrors the paper's notation and every docstring cites the algorithm it
 | Alg 3 / 5 / 6 / 7: canonical form, `Ecanon`, `Corank1Walk` (shortened walk `l`), `Scale` | `src/minimeds_sage/canonical.py` |
 | Naive rejection corank-1 sampler | `canonical.py::corank1_point` |
 | Alg 8: Σ-protocol | `src/minimeds_sage/sigma.py` |
-| Alg 10–12: `KeyGen`, `Sign`, `Verify` (Fiat–Shamir) | `src/minimeds_sage/signature.py` |
+| Alg 10–12: `KeyGen`, `Sign`, `Verify` (Fiat–Shamir) | `src/minimeds_sage/miniMEDS.py` |
 | Tensors, isometries, parameters | `tensor.py`, `isometry.py`, `params.py` |
 
 Not implemented: the Alg 9 BSGS-FLV sampler, seed trees and fixed-weight challenges, and the threshold, ring and blind variants.

@@ -1,5 +1,56 @@
 \chapter{Evaluation}\label{ch:evaluation}
 
+Once the implementation is done we evaluated if the implementation is correct. To do that we have created three different type of tests: unit test, cross-check tests and an end-to-end test. Each one of them covers different parts of the evaluation and we are going to explain how they do it.
+
+\section{Unit Tests}
+
+Unit testing is the practice of testing small components of the implementation to check that each one of this components works as expected. This is useful during the development because it help us test it before units are integrated with other parts of the implementation and can help us detect breaking changes when modifying the code, which can be useful also for future modifications.
+
+These unit tests are in \texttt{tests/}, use the insecure toy parameters $q=101$, $n=6$, $\ell=5$ and cover:
+\begin{itemize}
+  \item \texttt{test\_tensor.py}, \texttt{test\_isometry.py}: tensor operations and the group action.
+  \item \texttt{test\_canonical.py}: corank-1 sampling, the shape of the walk output, and \texttt{scale} on too small tensors.
+  \item \texttt{test\_ecanon.py}: the canonical-form pipeline.
+  \begin{itemize}
+    \item Corank1Walk: every column satisfies its kernel condition, the matrices have the expected size, and walking an isometric tensor from the transformed point gives the same columns up to scalars.
+    \item Scale: the fixed entries become~1 and the scaling matrices are diagonal and invertible.
+    \item Ecanon: the returned isometry maps $\mathcal{T}$ to the returned canonical form, isometric tensors with corresponding points give the same canonical form, and it fails (returns \texttt{None}) for $n<5$.
+  \end{itemize}
+  \item \texttt{test\_sigma.py}: completeness of the $\Sigma$-protocol and rejection of a wrong challenge.
+  \item \texttt{test\_miniMEDS.py}: sign/verify round trip, and rejection of a wrong message or a tampered challenge or response.
+\end{itemize}
+
+\section{Cross-check Tests}
+
+One of the main objectives of the project was to check that the implementation done in SageMath is correct and consistent with the C implementation. For this we created several cross-check tests that check some algorithm outputs are the same as the C implementation given the necessary parameters.
+
+All these cross-check tests share the same structure: we have an algorithm that we want to cross-check and we run it in SageMath; then we write in a different file the inputs needed for the algorithm to run in the C implementation and the output; we execute the algorithm in C with the fixed inputs and finally we check both outputs are equal. To achieve it, we have created a \texttt{cross\_check} file in both the SageMath and the C implementation. The algorithms that we have cross-checked are corank-1 walk, scale, sign and verify. Note that we do not test the $\epsilon$-canon algorithm as it is a combination from the corank-1 walk and the scale algorithms. We also do not test here the $\Sigma$-protocol as it is done in the sign and verify algorithms.
+
+\subsection{SageMath Cross-check}
+
+The SageMath implementation contains helper functions to read and write tensors and integers in a file, generator functions for the inputs for each algorithms and checker functions that made the final check.
+
+Of particular note is the inputs that are generated so the C implementation can also create the results. These are:
+\begin{itemize}
+  \item \textbf{Corank-1 walk:} tensor $\mathcal{T}$ and corank-1 point $u$.
+  \item \textbf{Scale:} tensor $\mathcal{T}$.
+  \item \textbf{Sign:} tensors $\mathcal{T}_0$ and $\mathcal{T}_1$, matrix $A_1^{-1}$, message $\mathsf{msg}$ of 16 bytes and corank-1 points $u_0,\dots,u_{t-1}$.
+  \item \textbf{Verify: } tensors $\mathcal{T}_0$ and $\mathcal{T}_1$, message $\mathsf{msg}$ of 16 bytes, challenge bits $h$ and responses $\mu$.
+\end{itemize}
+
+\subsection{C Cross-check}
+
+We cannot use directly the functions from the C code so we have to create a wrapper around them to be able to use our inputs on it. We also need helper functions to read the input files and create the output files for the SageMath check.
+
+Depending on the algorithm to cross-check, the adaptations are different:
+
+\begin{itemize}
+  \item \textbf{Corank-1 walk:} there is no direct equivalent to the paper (and our implementation) algorithm so we created it for these purpose. It uses \texttt{tensor\_build\_bca} and \texttt{tensor\_build\_acb} from contract.c, \texttt{algo3\_first\_part} from algo3.c and \texttt{TT\_MMM} from contract.c.
+  \item \textbf{Scale:} calls \texttt{compute\_fgh\_from\_tildeC} and \texttt{tensor\_apply\_diag\_scalings} from algo3.c.
+  \item \textbf{Sign:} we recreated the original \texttt{sign\_sk()} from sign.c to use the specific input values.
+  \item \textbf{Verify:} we can use directly the function in C \texttt{verify\_pk()} as the only thing we need to check is that the verification is correct or incorrect in both implementations.
+\end{itemize}
+
 \section{How to Test}\label{sec:testing}
 
 The implementation is managed with \texttt{pixi}; all commands are run from the \texttt{miniMeds-Sage} folder.
@@ -11,14 +62,6 @@ pixi install        # create the Sage environment (first time only)
 pixi run test       # pytest tests
 pixi run check      # format check + lint + tests
 \end{verbatim}
-
-The tests in \texttt{tests/} use the insecure toy parameters $q=101$, $n=6$, $\ell=5$ and cover:
-\begin{itemize}
-  \item \texttt{test\_tensor.py}, \texttt{test\_isometry.py}: tensor operations and the group action.
-  \item \texttt{test\_canonical.py}: corank-1 sampling, the walk and \texttt{scale}.
-  \item \texttt{test\_sigma.py}: completeness of the $\Sigma$-protocol and rejection of a wrong challenge.
-  \item \texttt{test\_signature.py}: sign/verify round trip, and rejection of a wrong message or a tampered challenge or response.
-\end{itemize}
 
 \subsection{Cross-check against the C reference}
 
