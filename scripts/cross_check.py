@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from c_compat import SEED_LEN, ShakeStream, keygen_c, sign_c
@@ -24,6 +25,7 @@ from minimeds_sage import (
 # LEVEL -> (q, n, l); must match ref/config.h of the compiled cross_test
 DEFAULT_DIR = Path(__file__).resolve().parent / "cross_check_out"
 
+MODES = ["walk", "scale", "sign", "verify"]
 LEVELS = {0: (101, 6, 5), 1: (4093, 25, 9), 3: (4093, 34, 11), 5: (4093, 44, 12)}
 # LEVEL -> number of rounds t (level 0 is a toy value, Sage-only)
 ROUNDS = {0: 8, 1: 128, 3: 192, 5: 256}
@@ -316,16 +318,28 @@ def check_e2e(args, dirpath: Path) -> list[str]:
 
 def gen(args, dirpath: Path) -> None:
     """Write the Sage -> C input files of all modes."""
-    for gen_mode in (gen_walk, gen_scale, gen_sign, gen_verify):
-        gen_mode(args, dirpath)
+    gens = {
+        "walk": gen_walk,
+        "scale": gen_scale,
+        "sign": gen_sign,
+        "verify": gen_verify,
+    }
+    for mode in args.modes:
+        gens[mode](args, dirpath)
 
 
 def check(args, dirpath: Path) -> list[str]:
     """Compare every out_<mode>.txt with Sage; return the mismatches."""
     errors: list[str] = []
-    for check_mode in (check_walk, check_scale, check_sign, check_verify):
-        errors += check_mode(args, dirpath)
-    if (dirpath / "out_e2e.txt").exists():
+    checks = {
+        "walk": check_walk,
+        "scale": check_scale,
+        "sign": check_sign,
+        "verify": check_verify,
+    }
+    for mode in args.modes:
+        errors += checks[mode](args, dirpath)
+    if args.modes == MODES and (dirpath / "out_e2e.txt").exists():
         errors += check_e2e(args, dirpath)
     return errors
 
@@ -333,15 +347,21 @@ def check(args, dirpath: Path) -> list[str]:
 def run(args, dirpath: Path) -> list[str]:
     """For each seed: gen, run `cross_test <mode>` for all modes, check; return all mismatches."""
     failures: list[str] = []
+    t_gen = t_c = t_check = 0.0
     for case in range(args.cases):
         args.seed = args.first_seed + case
+        t0 = time.perf_counter()
         gen(args, dirpath)
+        t_gen += time.perf_counter() - t0
+        t0 = time.perf_counter()
         for mode, extra in (
             ("walk", [args.kernel]),
             ("scale", []),
             ("sign", []),
             ("verify", []),
         ):
+            if mode not in args.modes:
+                continue
             with (
                 open(dirpath / f"in_{mode}.txt") as fin,
                 open(dirpath / f"out_{mode}.txt", "w") as fout,
@@ -354,7 +374,14 @@ def run(args, dirpath: Path) -> list[str]:
                 subprocess.run(
                     [args.bin, "e2e", str(args.seed)], stdout=fout, check=True
                 )
+        t_c += time.perf_counter() - t0
+        t0 = time.perf_counter()
         failures += [f"seed {args.seed}: {e}" for e in check(args, dirpath)]
+        t_check += time.perf_counter() - t0
+    print(
+        f"TIMING sage_gen={t_gen:.2f}s c_run={t_c:.2f}s sage_check={t_check:.2f}s "
+        f"cases={args.cases}"
+    )
     return failures
 
 
@@ -363,6 +390,12 @@ def main() -> None:
     p.add_argument("--level", type=int, default=0, choices=sorted(LEVELS))
     p.add_argument(
         "--dir", type=Path, default=DEFAULT_DIR, help="folder for in_/out_ files"
+    )
+    p.add_argument(
+        "--modes",
+        default=",".join(MODES),
+        help="comma-separated modes to generate/run/check, e.g. verify,sign "
+        "(default: all four; e2e is checked only with all four)",
     )
     p.add_argument("--kernel", default="fast", choices=("fast", "fixed_piv"))
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -384,6 +417,10 @@ def main() -> None:
     r.add_argument("--first-seed", type=int, default=0)
 
     args = p.parse_args()
+    args.modes = args.modes.split(",")
+    bad = [m for m in args.modes if m not in MODES]
+    if bad:
+        p.error(f"unknown mode(s) {bad}; choose from {MODES}")
     args.dir.mkdir(parents=True, exist_ok=True)
 
     if args.cmd == "gen":

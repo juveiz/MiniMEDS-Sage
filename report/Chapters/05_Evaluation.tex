@@ -53,11 +53,11 @@ The adaptations depend on the algorithm to cross-check:
 
 \section{End-to-end Cross-check}
 
-Finally we complete the testing with an end-to-end signing test. We only need the signing because the end-to-end verify test corresponds with the verify cross-check test. With these test we can make sure that the full SageMath implementation reproduces the C implementation, and therefore, our implementation is correct.
+Finally we complete the testing with an end-to-end signing test. We only need the signing because the end-to-end verify test corresponds to the verify cross-check test. With these tests we can make sure that the full SageMath implementation reproduces the C implementation, and therefore, our implementation is correct.
 
-To make both implementation equivalents we have made some additions to the C and SageMath implementation. As we have stated during the report, the C implementation uses the BSGS-FLV sampler for the corank-1 point, so we decided to implement the rejection sampler for corank-1 points in C and add a flag so we can choose which one to use during testing.
+To make both implementations equivalent we have made some additions to the C and SageMath implementations. As we have stated during the report, the C implementation uses the BSGS-FLV sampler for the corank-1 point, so we decided to implement the rejection sampler for corank-1 points in C and add a flag so we can choose which one to use during testing.
 
-For the SageMath code, we need to implement the same random number generator (RNG) that C uses, which will let us use only the same seed in both implementations to get the same results. For this we implemented in \texttt{scripts/c\_compat.py} the Shake256 RNG stream and the functions that draws random elements of the field, matrices and invertible matrices; the rejection sampler for corank-1 points and the versions of key generation and sign that use this elements. With these changes, the pseudocode for the end-to-end testing is:
+For the SageMath code, we need to implement the same random number generator (RNG) that C uses, which will let us use only the same seed in both implementations to get the same results. For this we implemented in \texttt{scripts/c\_compat.py} the Shake256 RNG stream and the functions that draw random elements of the field, matrices and invertible matrices; the rejection sampler for corank-1 points and the versions of key generation and sign that use these elements. With these changes, the pseudocode for the end-to-end testing is:
 
 \begin{algorithm}[H]\caption{CheckE2E: replay the seeded C KeyGen and Sign in Sage}\small
 \begin{algorithmic}[1]
@@ -141,11 +141,56 @@ For each seed the script generates the inputs, runs every mode of \texttt{cross\
 
 \section{Results}
 
+We are going to show the results of each kind of testing.
+
+\subsection{Unit Tests}
+
+All 24 unit tests across the 6 files we mentioned before pass, showing that the different parts of the code work individually as intended.
+
+\subsection{Cross-check Tests}
+
+We have run the cross-check tests for 200 cases for the zero level parameter set that uses $q = 101$, $n = 6$, $\ell = 5$ and $t = 8$ rounds and there were no mismatches between both implementations.
+
+We have only run them on the level zero parameter set as the other levels are too slow for running more than one case. We will discuss the execution time briefly later in the chapter.
+
+\subsection{End-to-end Test}
+
+For the end-to-end testing we have run it for 200 cases for the zero level parameter set and also for 1 case for each level. With the first set of tests we want to verify that our implementation works correctly and the second set informs us about the time needed for each one of the levels.
+
+All the 200 cases for the toy parameter set showed no mismatches between both implementations as expected. The results for the test for each level are as we expected. Using the secure parameters is too slow for efficient testing of our SageMath implementation.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{c r r r r r}
+\toprule
+Level & $q$ & $n$ & $\ell$ & $t$ & Time (s) \\
+\midrule
+0 & 101  & 6  & 5  & 8   & 1    \\
+1 & 4093 & 25 & 9  & 128 & 673  \\
+3 & 4093 & 34 & 11 & 192 & 1785 \\
+5 & 4093 & 44 & 12 & 256 & 4542 \\
+\bottomrule
+\end{tabular}
+\caption{End-to-end cross-check (key generation and signing) against the C reference, one case per level.}
+\label{tab:e2e-times}
+\end{table}
+
 \section{Discussion}\label{sec:discussion}
 
-\subsection{Summary}
+During this report we have presented the miniMEDS signing algorithm and our purpose of creating a complementary implementation in SageMath of the current C one to have a more readable code that can be used for educational and prototyping purposes. We have explained the basics of how miniMEDS works, how we have implemented it in SageMath and how it differs from the C implementation and how we have tested our code and its results.
 
-\subsection{Findings}
+Looking back at the questions raised in the problem description section we can conclude that:
+
+\begin{itemize}
+  \item We have been able to create a faithful and usable SageMath implementation.
+  \item This implementation follows the paper algorithm notation and it is easier to read than the C code. The algorithms are expressed idiomatically and are recognisable.
+  \item We have created a level 0 toy parameter set that let us test our implementation easily.
+  \item We have cross-checked each function against the C code and those tests conclude our implementation is correct.
+\end{itemize}
+
+To achieve this we have had to make also some changes in the C code like implementing the corank-1 rejection sampling and developing a cross-check C script using the current implementation.
+
 
 \subsection{Future Work}
 
+Our report demonstrates that a SageMath implementation of miniMEDS is possible. But some more optimizations are possible on the current implementation. First it would be interesting to implement the BSGS-FLV sampler for corank-1 points and check if this optimization is enough to make this implementation viable with non-toy parameters. Moreover, we could use other implementation tricks such as Sage-to-C bindings to also make the implementation viable with non-toy parameters. Secondly, if a productive implementation wants to be done, security needs to be analysed and the code adapted, for example, against timing attacks. Finally, the SageMath implementation could be used to extend the scheme or create variants of it.
