@@ -267,6 +267,6 @@ Finally, all these algorithms combine to create the miniMEDS signature scheme. W
 
 \section{SageMath and Pixi}
 
-SageMath is a mathematics software system built on top of Python. It contains finite fields, matrices, vectors and other helpful tools that we can use to make a more readable implementation of miniMEDS, which is the main goal of this project.
+SageMath is a mathematics software system built on top of Python. We selected this software instead of using plain Python and other libraries because it already contains finite fields, matrices, vectors and other helpful tools that we can use to make a more readable implementation of miniMEDS, which is the main goal of this project.
 
-We also used Pixi as an environment manager. It installs packages from conda-forge, including SageMath, and also manages PyPI packages. It makes the code reproducible on any machine, in an isolated environment. Moreover, it lets us define a series of commands once, to be used by everyone.
+We also used Pixi as an environment manager. It installs packages from conda-forge, including SageMath, and also manages PyPI packages. It makes the code reproducible on any machine, in an isolated environment. Moreover, it lets us define a series of commands once, to be used by everyone. We have used it for running unit tests, linting files and demoing the implementation.

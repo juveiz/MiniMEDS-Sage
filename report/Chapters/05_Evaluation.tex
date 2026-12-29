@@ -24,7 +24,7 @@ These unit tests are in \texttt{tests/}, use the insecure toy parameters $q=101$
 
 One of the main objectives of the project was to check that the implementation done in SageMath is correct and consistent with the C implementation. For this we created several cross-check tests that check that the outputs of some algorithms are the same as those of the C implementation given the same inputs.
 
-All these cross-check tests share the same structure: we have an algorithm that we want to cross-check and we run it in SageMath; then we write the inputs needed by the C implementation, and the Sage output, to separate files; we execute the algorithm in C with the fixed inputs and finally we check that both outputs are equal. To achieve this, we have created a \texttt{cross\_check} file in both the SageMath and the C implementation. The algorithms that we have cross-checked are the corank-1 walk, scale, sign and verify. Note that we do not test the $\epsilon$-canon algorithm separately, as it is a combination of the corank-1 walk and the scale algorithms. We also do not test the $\Sigma$-protocol here, as it is covered by the sign and verify algorithms.
+All these cross-check tests share the same structure: we have an algorithm that we want to cross-check and we run it in SageMath; then we write the inputs needed by the C implementation, and the SageMath output, to separate files; we execute the algorithm in C with the fixed inputs and finally we check that both outputs are equal. To achieve this, we have created a \texttt{cross\_check} file in both the SageMath and the C implementation. The algorithms that we have cross-checked are the corank-1 walk, scale, sign and verify. Note that we do not test the $\epsilon$-canon algorithm separately, as it is a combination of the corank-1 walk and the scale algorithms. We also do not test the $\Sigma$-protocol here, as it is covered by the sign and verify algorithms.
 
 \subsection{SageMath Cross-check}
 
@@ -59,7 +59,7 @@ To make both implementations equivalent we have made some additions to the C and
 
 For the SageMath code, we need to implement the same random number generator (RNG) that C uses, which will let us use only the same seed in both implementations to get the same results. For this we implemented in \texttt{scripts/c\_compat.py} the Shake256 RNG stream and the functions that draw random elements of the field, matrices and invertible matrices; the rejection sampler for corank-1 points and the versions of key generation and sign that use these elements. With these changes, the pseudocode for the end-to-end testing is:
 
-\begin{algorithm}[H]\caption{CheckE2E: replay the seeded C KeyGen and Sign in Sage}\small
+\begin{algorithm}[H]\caption{CheckE2E: replay the seeded C KeyGen and Sign in SageMath}\small
 \begin{algorithmic}[1]
 \Require seed $s$, out\_e2e from \texttt{cross\_test e2e} $s$ (C built with the naive sampler)
 \If{$\mathsf{C}.\texttt{params} \ne (q,n,\ell,t)$} \Return parameter mismatch \EndIf
@@ -68,7 +68,7 @@ For the SageMath code, we need to implement the same random number generator (RN
 \State $\mathcal{T}_0 \leftarrow$ slices $I, M_1, \dots, M_{n-1}$ with each $M_i$ drawn from $\mathsf{stream}$
 \State $A_1, B_1, C_1 \leftarrow$ invertible matrices drawn from $\mathsf{stream}$
 \State $\mathcal{T}_1 \leftarrow \mathcal{T}_0.\mathrm{transform}(A_1,B_1,C_1)$
-\If{$\mathsf{C}.\mathcal{T}_0, \mathsf{C}.\mathcal{T}_1, \mathsf{C}.A_1^{-1}$ differ from Sage} \Return mismatches \Comment{later values depend on the stream, so stop}
+\If{$\mathsf{C}.\mathcal{T}_0, \mathsf{C}.\mathcal{T}_1, \mathsf{C}.A_1^{-1}$ differ from SageMath} \Return mismatches \Comment{later values depend on the stream, so stop}
 \EndIf
 \If{$\mathsf{C}.\texttt{sign\_ok} \ne 1$} \Return retry budget of C exhausted \EndIf
 \Statex \textbf{Sign} (\texttt{sign.c}, naive sampler, \texttt{fixed\_piv} kernel)
@@ -93,7 +93,7 @@ The implementation is managed with \texttt{pixi}; all commands are run from the 
 \subsection{Unit tests}
 
 \begin{verbatim}
-pixi install        # create the Sage environment (first time only)
+pixi install        # create the SageMath environment (first time only)
 pixi run test       # pytest tests
 pixi run check      # format check + lint + tests
 \end{verbatim}
@@ -107,7 +107,7 @@ pixi run check      # format check + lint + tests
 cd MiniMEDS/ref
 make clean && make BIN=cross_test LEVEL=0
 \end{verbatim}
-  \item Run the cross-check from the Sage folder:
+  \item Run the cross-check from the \texttt{miniMeds-Sage} folder:
 \begin{verbatim}
 cd ../../miniMeds-Sage
 pixi run python scripts/cross_check.py --level 0 run \
@@ -115,7 +115,7 @@ pixi run python scripts/cross_check.py --level 0 run \
 \end{verbatim}
 \end{enumerate}
 
-\paragraph{Seeded end-to-end mode (e2e).} This mode replays the C KeyGen and Sign in Sage from the same SHAKE256 stream. It needs the C binary built with the naive corank-1 sampler (\texttt{NAIVE=1}) and the flag \texttt{--e2e}; it runs in addition to the four modes above.
+\paragraph{Seeded end-to-end mode (e2e).} This mode replays the C KeyGen and Sign in SageMath from the same SHAKE256 stream. It needs the C binary built with the naive corank-1 sampler (\texttt{NAIVE=1}) and the flag \texttt{--e2e}; it runs in addition to the four modes above.
 \begin{enumerate}
   \item Build the C helper with the naive sampler:
 \begin{verbatim}
@@ -129,7 +129,7 @@ pixi run python scripts/cross_check.py --level 0 run \
     --bin ../MiniMEDS/ref/cross_test --cases 1 --e2e
 \end{verbatim}
 \end{enumerate}
-The script prints \texttt{OK: 0 mismatch(es) over N case(s)} if Sage and C agree. To run e2e for several levels in one go, use \texttt{./run\_e2e\_all\_levels.sh [level ...]} from the project root; it rebuilds the C helper for each level.
+The script prints \texttt{OK: 0 mismatch(es) over N case(s)} if SageMath and C agree. To run e2e for several levels in one go, use \texttt{./run\_e2e\_all\_levels.sh [level ...]} from the project root; it rebuilds the C helper for each level.
 
 \paragraph{Options and files.}
 \begin{itemize}
@@ -137,7 +137,7 @@ The script prints \texttt{OK: 0 mismatch(es) over N case(s)} if Sage and C agree
   \item The input and output files (\texttt{in\_<mode>.txt}, \texttt{out\_<mode>.txt}) are written to \linebreak \texttt{scripts/cross\_check\_out/} unless \texttt{--dir} is given.
   \item The \texttt{gen} and \texttt{check} subcommands perform the two halves separately: \texttt{gen} writes the inputs, and \texttt{check} compares the outputs after you run \texttt{cross\_test} by hand.
 \end{itemize}
-For each seed the script generates the inputs, runs every mode of \texttt{cross\_test} and compares the results. C and Sage choose different kernel representatives, so vectors are compared after normalising their first non-zero entry to~1.
+For each seed the script generates the inputs, runs every mode of \texttt{cross\_test} and compares the results. C and SageMath choose different kernel representatives, so vectors are compared after normalizing their first non-zero entry to~1.
 
 \section{Results}
 
@@ -175,22 +175,3 @@ Level & $q$ & $n$ & $\ell$ & $t$ & Time (s) \\
 \label{tab:e2e-times}
 \end{table}
 
-\section{Discussion}\label{sec:discussion}
-
-During this report we have presented the miniMEDS signing algorithm and our purpose of creating a complementary implementation in SageMath of the current C one to have a more readable code that can be used for educational and prototyping purposes. We have explained the basics of how miniMEDS works, how we have implemented it in SageMath and how it differs from the C implementation and how we have tested our code and its results.
-
-Looking back at the questions raised in the problem description section we can conclude that:
-
-\begin{itemize}
-  \item We have been able to create a faithful and usable SageMath implementation.
-  \item This implementation follows the paper algorithm notation and it is easier to read than the C code. The algorithms are expressed idiomatically and are recognisable.
-  \item We have created a level 0 toy parameter set that let us test our implementation easily.
-  \item We have cross-checked each function against the C code and those tests conclude our implementation is correct.
-\end{itemize}
-
-To achieve this we have had to make also some changes in the C code like implementing the corank-1 rejection sampling and developing a cross-check C script using the current implementation.
-
-
-\subsection{Future Work}
-
-Our report demonstrates that a SageMath implementation of miniMEDS is possible. But some more optimizations are possible on the current implementation. First it would be interesting to implement the BSGS-FLV sampler for corank-1 points and check if this optimization is enough to make this implementation viable with non-toy parameters. Moreover, we could use other implementation tricks such as Sage-to-C bindings to also make the implementation viable with non-toy parameters. Secondly, if a productive implementation wants to be done, security needs to be analysed and the code adapted, for example, against timing attacks. Finally, the SageMath implementation could be used to extend the scheme or create variants of it.

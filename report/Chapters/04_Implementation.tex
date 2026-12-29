@@ -18,7 +18,7 @@ In the next subsections we are going to explain each element with more detail. I
 
 \subsection{Tensor}
 
-The \texttt{Tensor} class includes all the necessary functions to represent and manipulate tensors during the rest of the implementation. We represent a tensor $T\in\mathbb{F}_q^{n\times n\times n}$ as a list of $n$ slices $T(e_a,-,-)$, each an $n\times n$ matrix, using the \texttt{Matrix} class from Sage. We explored other representations using tensors from Sage but this is the simplest one and the one that also matches the C implementation.
+The \texttt{Tensor} class includes all the necessary functions to represent and manipulate tensors during the rest of the implementation. We represent a tensor $T\in\mathbb{F}_q^{n\times n\times n}$ as a list of $n$ slices $T(e_a,-,-)$, each an $n\times n$ matrix, using the \texttt{Matrix} class from SageMath. We explored other representations using tensors from Sage but this is the simplest one and the one that also matches the C implementation.
 
 The functions that we need to manipulate tensors with this representation are:
 \begin{itemize}
@@ -49,7 +49,7 @@ These functions are used to construct a canonical form extractor from Narayanan'
 
 This function uses rejection sampling to create a random point of corank~1. Given a tensor $T$, a point $u$ is a corank-1 point if the matrix $T(u,-,-)$ has rank $n-1$. This point is the isometry hint in miniMEDS.
 
-The algorithm that we use in the SageMath code is not the most efficient and it is not the one implemented in the C code, which is the BSGS-FLV sampler. This decision was made because it is a much simpler algorithm to present for educational purposes.
+The algorithm that we use in the SageMath code is not the most efficient and it is not the one implemented in the C code, which is the BSGS-FLV sampler. We have used rejection sampling. This decision was made because of several reasons. The first and most important was the time constrains for this project. The second one is because of the practicality on the rejection sampling solution. As speed is not an important feature for our implementation, which is the main difference between the two, rejection sampling serves as more explicit solution on what is a corank-1 point of a tensor.
 
 \subsubsection{Corank Walk}
 
@@ -100,6 +100,24 @@ This is an example of how we can use the miniMEDS SageMath implementation:
 \section{The C Implementation and Its Differences}
 
 The original C implementation, along with the paper, was used as a reference for our implementation. However, we made some changes to the original C code for the cross-check testing. These changes are new parameters and a new corank-1 point function. The implementation can be found in \url{https://github.com/juveiz/MiniMEDS}.
+
+\subsection{Code Organization}
+
+The organization of the C code differs from our new SageMath implementation. We relate both codes to make the C implementation easier to read:
+
+\begin{itemize}
+  \item \texttt{config.h} and \texttt{GFq.h}: the parameter fields, present in \texttt{params.py} and \texttt{field.py}.
+  \item \texttt{matrixmod.c/.h}: matrix arithmetic that SageMath already covers.
+  \item \texttt{kernel.c/.h}: right kernel of a corank-1 matrix, present in \texttt{canonical.py}.
+  \item \texttt{contract.c/.h}: contraction of a tensor along an axis, present in \texttt{tensor.py}.
+  \item \texttt{algo3.c/.h}: the $\epsilon$-canon algorithm, present in \texttt{canonical.py}.
+  \item \texttt{corankone.c/.h}: the corank-1 point algorithm, present in \texttt{canonical.py}.
+  \item \texttt{key\_gen.c/.h}: the keygen algorithm, present in \texttt{miniMEDS.py}.
+  \item \texttt{sign.c/.h}: the sign algorithm, present in \texttt{miniMEDS.py}.
+  \item \texttt{verify.c/.h}: the verify algorithm, present in \texttt{miniMEDS.py}.
+  \item \texttt{fips202.c/.h} and \texttt{rng.c/.h}: the SHAKE256 implementation, replicated in \texttt{c\_compat.py}.
+  \item \texttt{util.c/.h}: helper functions for tensors and matrices, present in different places of the Sage code.
+\end{itemize}
 
 \subsection{The New Parameters}
 

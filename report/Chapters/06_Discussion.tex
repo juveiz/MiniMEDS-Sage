@@ -1,0 +1,19 @@
+\chapter{Discussion}
+
+During this report we have presented the miniMEDS signing algorithm and our purpose of creating a complementary implementation in SageMath of the current C one to have a more readable code that can be used for educational and prototyping purposes. We have explained the basics of how miniMEDS works, how we have implemented it in SageMath and how it differs from the C implementation and how we have tested our code and its results.
+
+Looking back at the questions raised in the problem description section we can conclude that:
+
+\begin{itemize}
+  \item We have been able to create a faithful and usable SageMath implementation.
+  \item This implementation follows the paper algorithm notation and it is easier to read than the C code. The algorithms are expressed idiomatically and are recognizable.
+  \item We have created a level 0 toy parameter set that lets us test our implementation easily.
+  \item We have cross-checked each function against the C code and those tests show that our implementation is correct.
+\end{itemize}
+
+To achieve this we have also had to make some changes in the C code like implementing the corank-1 rejection sampling and developing a cross-check C script using the current implementation.
+
+
+\section{Future Work}
+
+Our report demonstrates that a SageMath implementation of miniMEDS is possible. But some more optimizations are possible on the current implementation. First it would be interesting to implement the BSGS-FLV sampler for corank-1 points and check if this optimization is enough to make this implementation viable with non-toy parameters. Moreover, we could use other implementation tricks such as SageMath-to-C bindings to also make the implementation viable with non-toy parameters. Secondly, if a production implementation is wanted, security needs to be analyzed and the code adapted, for example, against timing attacks. Finally, the SageMath implementation could be used to extend the scheme or create variants of it.

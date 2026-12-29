@@ -26,7 +26,12 @@ from minimeds_sage import (
 DEFAULT_DIR = Path(__file__).resolve().parent / "cross_check_out"
 
 MODES = ["walk", "scale", "sign", "verify"]
-LEVELS = {0: (101, 6, 5), 1: (4093, 25, 9), 3: (4093, 34, 11), 5: (4093, 44, 12)}
+LEVELS = {
+    0: (101, 6, 5),
+    1: (4093, 25, 9),
+    3: (4093, 34, 11),
+    5: (4093, 44, 12),
+}
 # LEVEL -> number of rounds t (level 0 is a toy value, Sage-only)
 ROUNDS = {0: 8, 1: 128, 3: 192, 5: 256}
 MSG_LEN = 16
