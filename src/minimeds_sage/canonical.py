@@ -87,7 +87,7 @@ def corank1_walk(
 
 
 def scale(T: Tensor) -> tuple[Matrix, Matrix, Matrix] | None:
-    """Diagonal scaling (f, g, h) normalising fixed entries of T; None if a pivot is 0 or n < 5."""
+    """Diagonal scaling (f, g, h) normalizing fixed entries of T; None if a pivot is 0 or n < 5."""
     F = T.F
     l = T.n
     if l < 5:

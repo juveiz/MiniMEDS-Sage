@@ -141,7 +141,7 @@ def gen_verify(args, dirpath: Path) -> None:
 
 
 def check_walk(args, dirpath: Path) -> list[str]:
-    """Compare out_walk.txt with Sage: walk_ok, LU/LV/LW (normalised columns), scale_ok and CF."""
+    """Compare out_walk.txt with Sage: walk_ok, LU/LV/LW (normalized columns), scale_ok and CF."""
     q, n, l = LEVELS[args.level]
     space = TensorSpace(q, n)
     F = space.F

@@ -19,7 +19,7 @@ Both responses are uniformly random isometries, so they reveal nothing about $\p
 
 \section{miniMEDS}
 
-MEDS was not selected for the second round in October 2024~\cite{nist-ir-8528}, but the work did not stop there. Earlier this year a new, shorter version of MEDS was published called miniMEDS~\cite{minimeds}. This new PQS shrinks MEDS signatures by about 22--24\% by replacing the full isometry in each response (as in the earlier size reduction of MEDS~\cite{meds-reduced}) with a smaller ``isometry hint'' from which the verifier, using the invariants of Narayanan, Qiao and Tang~\cite{narayanan}, rebuilds the canonical form and checks the commitment.
+MEDS was not selected for the second round in October 2024~\cite{nist-ir-8528}, but the work did not stop there. Earlier this year a new, a shorter version of MEDS was published called miniMEDS~\cite{minimeds}. This new PQS shrinks MEDS signatures by about 22--24\% by replacing the full isometry in each response (as in the earlier size reduction of MEDS~\cite{meds-reduced}) with a smaller ``isometry hint'' from which the verifier, using the invariants of Narayanan, Qiao and Tang~\cite{narayanan}, rebuilds the canonical form and checks the commitment.
 
 There are two main differences between MEDS and miniMEDS: the isometry we use and the isometry hints.
 
@@ -98,6 +98,8 @@ The Corank1Walk algorithm (\cref{alg:walk}) turns a corank-1 point into three ma
 \State \Return $\mathbf{L}_U,\mathbf{L}_V,\mathbf{L}_W$
 \end{algorithmic}
 \end{algorithm}
+
+\pagebreak
 
 To optimize the signature further, miniMEDS transforms these matrices into canonical form with a scale algorithm. This creates the $\epsilon$-canon algorithm that we are going to use in the implementation and that wraps both the scale algorithm and the corank-1 walk.
 \begin{algorithm}[H]

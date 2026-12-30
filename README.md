@@ -2,7 +2,7 @@
 
 A readable SageMath reference implementation of **miniMEDS** (Blom, Lamorgese, Niederhagen, Ran, Samardjiska, *"miniMEDS: Short GMW Signatures from Isometry Hints"*), written for the SDU project DM8113.
 
-The code mirrors the paper's notation and every docstring cites the algorithm it implements. Priorities are readability and correctness, not speed or constant-time behaviour. The default parameters are small toy parameters and are **insecure**.
+The code mirrors the paper's notation and every docstring cites the algorithm it implements. Priorities are readability and correctness, not speed or constant-time behavior. The default parameters are small toy parameters and are **insecure**.
 
 ## What is implemented
 
@@ -51,8 +51,8 @@ pixi run demo        # scripts/demo_keygen.py
 
 `scripts/cross_check.py` compares this implementation with the original C code (`MiniMEDS/ref`) through `cross_test.c`. Two kinds of check:
 
-- **Component checks** (`walk`, `scale`, `sign`, `verify`): Sage generates inputs, C processes them, and the results are compared (kernel vectors after normalisation, canonical form, challenge bits, responses, verification verdicts).
-- **End-to-end check** (`e2e`): both sides start from the same SHAKE256 seed, replay `KeyGen` and `Sign` with the same random stream, and must produce byte-identical T0, T1, A1⁻¹, `h` and `mu`. It uses the naive sampler instead of FLV, and `scripts/c_compat.py` holds the Sage replica of the C behaviour (stream, `rnd_GF`, `fixed_piv` kernel). The output is verbose: stream positions, rounds, retries and per-value verdicts.
+- **Component checks** (`walk`, `scale`, `sign`, `verify`): Sage generates inputs, C processes them, and the results are compared (kernel vectors after normalization, canonical form, challenge bits, responses, verification verdicts).
+- **End-to-end check** (`e2e`): both sides start from the same SHAKE256 seed, replay `KeyGen` and `Sign` with the same random stream, and must produce byte-identical T0, T1, A1⁻¹, `h` and `mu`. It uses the naive sampler instead of FLV, and `scripts/c_compat.py` holds the Sage replica of the C behavior (stream, `rnd_GF`, `fixed_piv` kernel). The output is verbose: stream positions, rounds, retries and per-value verdicts.
 
 Build the C side at the toy level (must match `--level`):
 

@@ -12,7 +12,7 @@ Signature = tuple[list[int], list["Point"]]  # sigma = (d, (mu_0, ..., mu_{t-1})
 
 
 def encode_tensor(T: Tensor) -> bytes:
-    """Serialise a tensor to bytes for hashing (2 bytes little-endian per entry, as in the C reference)."""
+    """Serialize a tensor to bytes for hashing (2 bytes little-endian per entry, as in the C reference)."""
     n = T.n
     return b"".join(
         int(T.entry(a, b, c)).to_bytes(2, "little")

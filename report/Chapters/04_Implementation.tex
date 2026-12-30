@@ -1,11 +1,11 @@
 \chapter{Implementation}\label{ch:implementation}
-The main goal of this project is to create a SageMath implementation of the miniMEDS algorithm. It is meant to be a more verbose code implementation that is easier to follow along with the original paper for educational purposes, as it cannot match the speed obtained in the C implementation.
+The main goal of this project is to create a SageMath implementation of the miniMEDS algorithm. It is meant to be a more verbose code implementation that is easier to follow alongside the original paper for educational purposes, as it cannot match the speed obtained in the C implementation.
 For this purpose, we created a different structure than in the C implementation, which is:
 \begin{itemize}
   \item A \texttt{Tensor} class (included in the \texttt{tensor.py} file): this class includes all the operations needed for the tensors.
   \item An \texttt{Isometry} and \texttt{IsometryGroup} class (included in the \texttt{isometry.py} file): these classes include all the operations needed for the isometries.
   \item A \texttt{TensorSpace} class (included in the \texttt{params.py} file): this class contains all the necessary parameters for the miniMEDS algorithm.
-  \item Helper functions (included in the \texttt{canonical.py} file): functions such as the corank walk and \texttt{ecanon} that are used in the final algorithm.
+  \item Canonical form functions (included in the \texttt{canonical.py} file): functions such as the corank walk and \texttt{ecanon} that are used in the final algorithm.
   \item A \texttt{SigmaProtocol} class (included in the \texttt{sigma.py} file): this class contains the $\Sigma$-protocol for miniMEDS.
   \item A \texttt{MiniMeds} class (included in the \texttt{miniMEDS.py} file): this class assembles the miniMEDS signature scheme using all the rest of the implementation.
 \end{itemize}
@@ -41,7 +41,7 @@ We have created the class \texttt{TensorSpace} to store the parameters. These pa
 
 In this class we also create the isometry group from the finite field and the size of the tensor, which we use to create the isometry and its matrices. Finally, this class includes the method to create the random tensors that are needed throughout the process.
 
-\subsection{Helper Functions}
+\subsection{Canonical Form}
 
 These functions are used to construct a canonical form extractor from Narayanan's invariant that we use in the miniMEDS $\Sigma$-protocol. There are four functions in this file.
 
@@ -49,7 +49,7 @@ These functions are used to construct a canonical form extractor from Narayanan'
 
 This function uses rejection sampling to create a random point of corank~1. Given a tensor $T$, a point $u$ is a corank-1 point if the matrix $T(u,-,-)$ has rank $n-1$. This point is the isometry hint in miniMEDS.
 
-The algorithm that we use in the SageMath code is not the most efficient and it is not the one implemented in the C code, which is the BSGS-FLV sampler. We have used rejection sampling. This decision was made because of several reasons. The first and most important was the time constrains for this project. The second one is because of the practicality on the rejection sampling solution. As speed is not an important feature for our implementation, which is the main difference between the two, rejection sampling serves as more explicit solution on what is a corank-1 point of a tensor.
+The algorithm that we use in the SageMath code, rejection sampling, is not the most efficient and it is not the one implemented in the C code, which is the BSGS-FLV sampler. This decision was made because of several reasons. The first and most important was the time constrains for this project. The second one is because of the practicality on the rejection sampling solution. As speed is not an important feature for our implementation, which is the main difference between the two, rejection sampling serves as more explicit solution on what is a corank-1 point of a tensor.
 
 \subsubsection{Corank Walk}
 
@@ -61,7 +61,7 @@ This algorithm takes a tensor $T$ and finds diagonal matrices $F$, $G$, $H$ such
 
 \subsubsection{Ecanon}
 
-The \texttt{ecanon} algorithm takes a tensor $T$ and a corank-1 point $u$ and returns a tensor $T_c$ that is a fixed representative of the isometry class of $T$, computed only from $(T,u)$, together with the isometry that maps $T$ to $T_c$. This is core to our problem, as miniMEDS is a $\Sigma$-protocol on an isometry problem.
+The \texttt{ecanon} algorithm takes a tensor $T$ and a corank-1 point $u$ and returns a tensor $T_c$ that is a fixed representative of the isometry class of $T$, computed only from $(T,u)$, together with the isometry that maps $T$ to $T_c$. This is central to our problem, as miniMEDS is a $\Sigma$-protocol on an isometry problem.
 
 This algorithm uses both the corank walk and \texttt{scale}, and it is used in both signing and verification to produce the commitment.
 
@@ -130,7 +130,7 @@ The parameter sets included in the paper are unusable in the SageMath implementa
   \item Number of rounds $t=8$
 \end{itemize}
 
-We use these parameters in the cross-check explained in the next chapter.
+We use these parameters in the cross-check explained in the next chapter. We also tested a different value of $t$, which is mentioned in the next chapter, but we decided to keep these parameters as the base for all our testing.
 
 \subsection{Corank-1 Point Algorithm}
 

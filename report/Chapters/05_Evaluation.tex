@@ -45,7 +45,7 @@ We cannot use the functions of the C code directly, so we have to create a wrapp
 The adaptations depend on the algorithm to cross-check:
 
 \begin{itemize}
-  \item \textbf{Corank-1 walk:} there is no direct equivalent of the paper's algorithm (and of our implementation) in the C code, so we created one for this purpose. It uses \texttt{tensor\_build\_bca}, \texttt{tensor\_build\_acb} and \texttt{TT\_MMM} from \texttt{contract.c}, and \texttt{algo3\_first\_part} from \texttt{algo3.c}.
+  \item \textbf{Corank-1 walk:} there is no direct equivalent of the paper's algorithm (and of our implementation) in the C code, so we created one for this purpose. It uses \texttt{tensor\_build\_bca}, \texttt{tensor\_build\_acb} and \texttt{TT\_MMM} from \texttt{contract.c}, and \linebreak \texttt{algo3\_first\_part} from \texttt{algo3.c}.
   \item \textbf{Scale:} calls \texttt{compute\_fgh\_from\_tildeC} and \texttt{tensor\_apply\_diag\_scalings} from \texttt{algo3.c}.
   \item \textbf{Sign:} we recreated the original \texttt{sign\_sk()} from \texttt{sign.c} so that it uses the given input values.
   \item \textbf{Verify:} we can use the C function \texttt{verify\_pk()} directly, as the only thing we need to check is that both implementations accept or reject the same signatures.
@@ -57,7 +57,7 @@ Finally we complete the testing with an end-to-end signing test. We only need th
 
 To make both implementations equivalent we have made some additions to the C and SageMath implementations. As we have stated during the report, the C implementation uses the BSGS-FLV sampler for the corank-1 point, so we decided to implement the rejection sampler for corank-1 points in C and add a flag so we can choose which one to use during testing.
 
-For the SageMath code, we need to implement the same random number generator (RNG) that C uses, which will let us use only the same seed in both implementations to get the same results. For this we implemented in \texttt{scripts/c\_compat.py} the Shake256 RNG stream and the functions that draw random elements of the field, matrices and invertible matrices; the rejection sampler for corank-1 points and the versions of key generation and sign that use these elements. With these changes, the pseudocode for the end-to-end testing is:
+For the SageMath code, we need to implement the same random number generator (RNG) that C uses, which will let us use only the same seed in both implementations to get the same results. For this we implemented in \texttt{scripts/c\_compat.py} the Shake256 RNG stream and the functions that draw random elements of the field, matrices and invertible matrices; the rejection sampler for corank-1 points; a copy of the kernel function used in C and the versions of key generation and sign that use these elements. With these changes, the pseudocode for the end-to-end testing is:
 
 \begin{algorithm}[H]\caption{CheckE2E: replay the seeded C KeyGen and Sign in SageMath}\small
 \begin{algorithmic}[1]
@@ -149,29 +149,33 @@ All 24 unit tests across the 6 files we mentioned before pass, showing that the 
 
 \subsection{Cross-check Tests}
 
-We have run the cross-check tests for 200 cases for the zero level parameter set that uses $q = 101$, $n = 6$, $\ell = 5$ and $t = 8$ rounds and there were no mismatches between both implementations.
+We have run the cross-check tests for 200 cases for the level~0 parameter set, which uses $q = 101$, $n = 6$, $\ell = 5$ and $t = 8$ rounds, and there were no mismatches between both implementations.
 
-We have only run them on the level zero parameter set as the other levels are too slow for running more than one case. We will discuss the execution time briefly later in the chapter.
+We have only run them on the level~0 parameter set, as the other levels are too slow for running more than one case. We will discuss the execution time briefly later in the chapter.
 
 \subsection{End-to-end Test}
 
-For the end-to-end testing we have run it for 200 cases for the zero level parameter set and also for 1 case for each level. With the first set of tests we want to verify that our implementation works correctly and the second set informs us about the time needed for each one of the levels.
+For the end-to-end testing we have run it for 200 cases for the level~0 parameter set and also for 1 case for each level. With the first set of tests we want to verify that our implementation works correctly and the second set informs us about the time needed for each one of the levels. We have also added the verification time for each one of the levels.
 
-All the 200 cases for the toy parameter set showed no mismatches between both implementations as expected. The results for the test for each level are as we expected. Using the secure parameters is too slow for efficient testing of our SageMath implementation.
+All the 200 cases for the toy parameter set showed no mismatches between both implementations as expected. The results of the test for each level are as we expected. Using the secure parameters is too slow for efficient testing of signing in our SageMath implementation, but the verification times show that it is usable at least for levels 1 and 3.
 
 \begin{table}[ht]
 \centering
-\begin{tabular}{c r r r r r}
+\small
+\begin{tabular}{c r r r r r r}
 \toprule
-Level & $q$ & $n$ & $\ell$ & $t$ & Time (s) \\
+ & & & & & \multicolumn{2}{c}{Time (s)} \\
+\cmidrule(lr){6-7}
+Level & $q$ & $n$ & $\ell$ & $t$ & KeyGen + Sign & Verify \\
 \midrule
-0 & 101  & 6  & 5  & 8   & 1    \\
-1 & 4093 & 25 & 9  & 128 & 673  \\
-3 & 4093 & 34 & 11 & 192 & 1785 \\
-5 & 4093 & 44 & 12 & 256 & 4542 \\
+0 & 101  & 6  & 5  & 8   & 0.18    & 0.04  \\
+1 & 4093 & 25 & 9  & 128 & 204.62  & 2.84  \\
+3 & 4093 & 34 & 11 & 192 & 569.42  & 7.54  \\
+5 & 4093 & 44 & 12 & 256 & 1469.64 & 24.25 \\
 \bottomrule
 \end{tabular}
-\caption{End-to-end cross-check (key generation and signing) against the C reference, one case per level.}
+\caption{SageMath execution times for one case per level: key generation followed by signing, and verification.}
 \label{tab:e2e-times}
 \end{table}
 
+Finally, we tested the implementation with a slight modification of the level~0 parameter set, namely $t=4$. This also showed no mismatches, so we kept the current parameters as the base for all tests.
